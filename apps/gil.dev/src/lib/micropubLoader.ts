@@ -21,6 +21,22 @@ function extractSlug(canonicalURL: string, fallback: string): string {
   }
 }
 
+export function isPublicMicropubItem(item: any): boolean {
+  const properties = item?.properties;
+  const postStatus = Array.isArray(properties?.['post-status'])
+    ? properties['post-status'][0]
+    : properties?.['post-status'];
+  const content = Array.isArray(properties?.content)
+    ? properties.content[0]
+    : properties?.content;
+
+  return (
+    postStatus === 'published' &&
+    typeof content === 'string' &&
+    content.trim().length > 0
+  );
+}
+
 function mapItem(item: any): { id: string; data: MicroblogPost } {
   const uid: string = String(item.properties.uid[0]);
   const canonicalURL: string = item.properties.url[0];
@@ -82,13 +98,20 @@ export function micropubLoader(): LiveLoader<MicroblogPost, { id: string }> {
       // Reset memo so a subsequent loadCollection always gets fresh data.
       cachedItemsPromise = null;
       return {
-        entries: items.map(mapItem),
+        entries: items.filter(isPublicMicropubItem).map(mapItem),
         cacheHint: { maxAge: CACHE_MAX_AGE_SECONDS },
       };
     },
     loadEntry: async ({ filter }) => {
       const items = await getItems();
-      const item = items.find((p: any) => extractSlug(p.properties.url?.[0] ?? '', String(p.properties.uid[0])) === filter.id);
+      const item = items.find(
+        (p: any) =>
+          isPublicMicropubItem(p) &&
+          extractSlug(
+            p.properties.url?.[0] ?? '',
+            String(p.properties.uid[0]),
+          ) === filter.id,
+      );
       if (!item) return undefined;
       return {
         ...mapItem(item),
