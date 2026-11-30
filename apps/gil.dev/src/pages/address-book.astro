@@ -4,6 +4,7 @@ import { addressFields } from "../lib/address-book.mjs";
 
 const fields = [
   { name: "name", label: "Full name", autocomplete: "name", required: true, wide: true },
+  { name: "email", label: "Email address (optional)", type: "email", autocomplete: "email", wide: true },
   { name: "address1", label: "Street address", autocomplete: "address-line1", required: true, wide: true },
   { name: "address2", label: "Apartment, suite, or unit", autocomplete: "address-line2", wide: true },
   { name: "city", label: "City or town", autocomplete: "address-level2" },
@@ -23,11 +24,11 @@ const fields = [
         {fields.map((field) => (
           <label class:list={[("wide" in field) && "wide"]}>
             {field.label}{("required" in field) && <span aria-hidden="true"> *</span>}
-            <input name={field.name} autocomplete={field.autocomplete} maxlength={addressFields[field.name]} required={"required" in field} />
+            <input type={"type" in field ? field.type : "text"} name={field.name} autocomplete={field.autocomplete} maxlength={addressFields[field.name]} required={"required" in field} />
           </label>
         ))}
       </fieldset>
-      <button type="submit">Save my address</button>
+      <button class="save-address" type="submit">Save my address</button>
     </form>
     <p id="address-status" role="status" aria-live="polite" tabindex="-1" hidden></p>
     <noscript><p>Enable JavaScript to open your invitation and submit the form.</p></noscript>
@@ -115,17 +116,25 @@ const fields = [
     padding: 0.55rem 0.7rem;
     margin-top: 0.3rem;
   }
-  button {
-    border: 1px solid currentColor;
-    border-radius: 0.35rem;
-    padding: 0.65rem 1rem;
-    font-weight: bold;
+  .save-address {
+    --button-fill: var(--pine);
+    min-height: 44px;
+    padding: 0.65rem 1.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.45rem;
+    background: var(--button-fill);
+    box-shadow: 0 3px 8px var(--shadow);
+    color: var(--surface);
+    font-weight: 700;
     cursor: pointer;
   }
-  button:disabled { opacity: 0.6; cursor: wait; }
-  input:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  :global([data-theme="dark"]) .save-address { --button-fill: var(--foam); }
+  .save-address:hover:not(:disabled) { background: color-mix(in srgb, var(--button-fill) 90%, var(--surface)); }
+  .save-address:disabled { opacity: 0.6; cursor: wait; }
+  input:focus-visible, .save-address:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   #address-status { margin-top: 1rem; }
   @media (max-width: 35rem) {
     .address-fields { grid-template-columns: 1fr; }
+    .save-address { width: 100%; }
   }
 </style>

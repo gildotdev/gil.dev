@@ -79,11 +79,12 @@ function foldVcardLine(line) {
 }
 
 function addressesVcf(addresses) {
-  return addresses.map(({ id, name, address1, address2, city, region, postalCode, country }) => {
+  return addresses.map(({ id, name, email, address1, address2, city, region, postalCode, country }) => {
     const street = [address1, address2].filter(Boolean).map(vcardText).join(",");
     const address = ["", "", street, ...[city, region, postalCode, country].map(vcardText)].join(";");
-    return ["BEGIN:VCARD", "VERSION:4.0", `FN:${vcardText(name)}`, `UID:urn:uuid:${id}`,
-      `ADR:${address}`, "END:VCARD", ""].map(foldVcardLine).join("\r\n");
+    const lines = ["BEGIN:VCARD", "VERSION:4.0", `FN:${vcardText(name)}`, `UID:urn:uuid:${id}`, `ADR:${address}`];
+    if (email) lines.push(`EMAIL:${vcardText(email)}`);
+    return [...lines, "END:VCARD", ""].map(foldVcardLine).join("\r\n");
   }).join("");
 }
 

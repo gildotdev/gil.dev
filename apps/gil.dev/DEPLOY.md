@@ -27,7 +27,7 @@ The key generation command creates the private key with owner-only permissions. 
 
 ## Collect and export addresses
 
-Share `https://gil.dev/address-book#invite=YOUR_INVITE_TOKEN`. Anyone with the link can submit a mailing address. Replace `ADDRESS_BOOK_INVITE` to invalidate previous links. The API accepts writes with a valid invite. It has no read endpoint.
+Share `https://gil.dev/address-book#invite=YOUR_INVITE_TOKEN`. Anyone with the link can submit a mailing address and optionally an email address. Replace `ADDRESS_BOOK_INVITE` to invalidate previous links. The API accepts writes with a valid invite. It has no read endpoint.
 
 The Worker receives the form over HTTPS and encrypts each address with a fresh AES-256-GCM key, which it wraps with the owner's RSA-OAEP public key. D1 stores the encrypted address, wrapped key, nonce, key fingerprint, submission ID, and time.
 

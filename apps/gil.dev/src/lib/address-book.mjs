@@ -4,6 +4,7 @@ export const inviteTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 export const addressFields = {
   name: 120,
+  email: 254,
   address1: 200,
   address2: 200,
   city: 120,
@@ -16,12 +17,13 @@ export function parseAddress(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const address = {};
   for (const [field, maxLength] of Object.entries(addressFields)) {
-    const value = input[field];
+    const value = field === "email" && input.email === undefined ? "" : input[field];
     if (typeof value !== "string" || value.length > maxLength || /[\x00-\x1f\x7f]/u.test(value)) {
       return null;
     }
     address[field] = value.trim();
   }
+  if (address.email && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(address.email)) return null;
   return address.name && address.address1 && address.country ? address : null;
 }
 
