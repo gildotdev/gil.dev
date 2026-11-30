@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.5.1](https://github.com/gildotdev/gil.dev/compare/v0.5.0...v0.5.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **address-book:** require core mailing address fields ([a02bcd6](https://github.com/gildotdev/gil.dev/commit/a02bcd65ceeb5ee698d96bf6174ce60255105f21))
+
 ## [0.5.0](https://github.com/gildotdev/gil.dev/compare/v0.4.0...v0.5.0) (2026-11-30)
 
 

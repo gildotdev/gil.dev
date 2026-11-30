@@ -1,6 +1,6 @@
 {
   "name": "gil-dev-monorepo",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "engines": {
     "node": "^22.23.4 || ^24.15.0 || >=26.0.0"
