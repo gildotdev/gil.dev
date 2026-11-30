@@ -4,6 +4,7 @@ import { inviteTokenPattern, parseAddress, sealAddress } from "../../lib/address
 export const prerender = false;
 
 const MAX_BODY_BYTES = 8192;
+const NOTIFICATION_SENDER = "address-book@notifications.gil.dev";
 
 function json(status, body) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -32,7 +33,20 @@ async function readSubmission(request) {
   }
 }
 
-export async function POST({ request, url }) {
+async function notifyAddressSaved({ name, email }) {
+  try {
+    await env.ADDRESS_BOOK_EMAIL.send({
+      from: NOTIFICATION_SENDER,
+      to: env.ADDRESS_BOOK_NOTIFY_TO,
+      subject: "New gil.dev address book submission",
+      text: `A new mailing address was saved to your gil.dev address book.\n\nName: ${name}\nEmail: ${email || "Not provided"}`,
+    });
+  } catch {
+    console.error(JSON.stringify({ event: "address_book_notification_failed" }));
+  }
+}
+
+export async function POST({ request, url, locals }) {
   if (request.headers.get("Origin") !== url.origin) {
     return json(403, { error: "Open the invitation link to submit your address." });
   }
@@ -60,14 +74,20 @@ export async function POST({ request, url }) {
     return json(400, { error: "Reload the invitation and try again." });
   }
 
+  let changes;
   try {
     const row = await sealAddress(address, env.ADDRESS_BOOK_PUBLIC_KEY, submission.id);
-    await env.ADDRESS_BOOK.prepare(
+    const result = await env.ADDRESS_BOOK.prepare(
       "INSERT INTO address_submissions (id, submitted_at, key_id, wrapped_key, iv, ciphertext) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
     ).bind(row.id, row.submitted_at, row.key_id, row.wrapped_key, row.iv, row.ciphertext).run();
-    return json(201, { saved: true });
+    changes = result.meta.changes;
   } catch {
     console.error(JSON.stringify({ event: "address_book_write_failed" }));
     return json(503, { error: "Your address could not be saved. Please try again." });
   }
+
+  if (changes > 0 && env.ADDRESS_BOOK_EMAIL && env.ADDRESS_BOOK_NOTIFY_TO) {
+    locals.cfContext.waitUntil(notifyAddressSaved(address));
+  }
+  return json(201, { saved: true });
 }

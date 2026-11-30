@@ -18,6 +18,10 @@
     "database_name": "gil-dev-address-book",
     "database_id": "e45858e3-2463-4b86-8985-655f883bb8df"
   }],
+  "send_email": [{
+    "name": "ADDRESS_BOOK_EMAIL",
+    "allowed_sender_addresses": ["address-book@notifications.gil.dev"]
+  }],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true },

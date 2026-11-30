@@ -16,6 +16,7 @@ Use `pnpm exec wrangler secret put NAME` to update a single binding on the deplo
 | `SECRET_MICROBLOG_TOKEN` | The existing Micro.blog Micropub token for live posts |
 | `ADDRESS_BOOK_PUBLIC_KEY` | Base64 SPKI public key printed by `node scripts/address-book.mjs keygen /path/to/private.pem` |
 | `ADDRESS_BOOK_INVITE` | Share token printed by `node scripts/address-book.mjs invite` |
+| `ADDRESS_BOOK_NOTIFY_TO` | Verified destination email for address book alerts |
 
 The key generation command creates the private key with owner-only permissions. Keep a backup outside the repository. Cloudflare receives the public key for encryption. If rotating keys, retain each private key while there are submissions encrypted with its public key.
 
@@ -30,6 +31,8 @@ The key generation command creates the private key with owner-only permissions. 
 Share `https://gil.dev/address-book#invite=YOUR_INVITE_TOKEN`. Anyone with the link can submit a mailing address and optionally an email address. Replace `ADDRESS_BOOK_INVITE` to invalidate previous links. The API accepts writes with a valid invite. It has no read endpoint.
 
 The Worker receives the form over HTTPS and encrypts each address with a fresh AES-256-GCM key, which it wraps with the owner's RSA-OAEP public key. D1 stores the encrypted address, wrapped key, nonce, key fingerprint, submission ID, and time.
+
+To enable notifications, onboard `notifications.gil.dev` for [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/), verify the destination email in Cloudflare, and set `ADDRESS_BOOK_NOTIFY_TO` on the Worker. Each new entry triggers an email with the submitter’s name and optional email address. The mailing address stays in D1. If sending fails, the entry stays saved and the Worker logs `address_book_notification_failed`.
 
 Run the export from the repository root while signed in to Wrangler.
 
