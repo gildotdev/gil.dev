@@ -8,7 +8,7 @@ const fields = [
   { name: "address1", label: "Street address", autocomplete: "address-line1", required: true, wide: true },
   { name: "address2", label: "Apartment, suite, or unit", autocomplete: "address-line2", wide: true },
   { name: "city", label: "City or town", autocomplete: "address-level2" },
-  { name: "region", label: "State, province, or region", autocomplete: "address-level1" },
+  { name: "region", formName: "state", label: "State, province, or region", autocomplete: "address-level1" },
   { name: "postalCode", label: "ZIP or postal code", autocomplete: "postal-code" },
   { name: "country", label: "Country", autocomplete: "country-name", required: true },
 ] as const;
@@ -21,15 +21,33 @@ const fields = [
     <form id="address-form" method="post" action="/api/address-book" hidden>
       <p>Fields marked with an asterisk are required.</p>
       <fieldset class="address-fields">
-        {fields.map((field) => (
-          <label class:list={[("wide" in field) && "wide"]}>
-            {field.label}{("required" in field) && <span aria-hidden="true"> *</span>}
-            <input type={"type" in field ? field.type : "text"} name={field.name} autocomplete={field.autocomplete} maxlength={addressFields[field.name]} required={"required" in field} />
-          </label>
-        ))}
+        {fields.map((field) => {
+          const name = "formName" in field ? field.formName : field.name;
+          const id = `address-${name}`;
+          return (
+            <div class:list={[("wide" in field) && "wide"]}>
+              <label for={id}>
+                {field.label}{("required" in field) && <span aria-hidden="true"> *</span>}
+              </label>
+              <input
+                id={id}
+                type={"type" in field ? field.type : "text"}
+                name={name}
+                autocomplete={field.autocomplete}
+                maxlength={addressFields[field.name]}
+                required={"required" in field}
+              />
+            </div>
+          );
+        })}
       </fieldset>
       <button class="save-address" type="submit">Save my address</button>
     </form>
+    <div id="address-celebration" class="address-celebration" aria-hidden="true" hidden>
+      <div class="thank-you-envelope">
+        <span class="envelope-note">♥</span>
+      </div>
+    </div>
     <p id="address-status" role="status" aria-live="polite" tabindex="-1" hidden></p>
     <noscript><p>Enable JavaScript to open your invitation and submit the form.</p></noscript>
   </section>
@@ -42,9 +60,10 @@ const fields = [
     const form = document.querySelector<HTMLFormElement>("#address-form");
     const instructions = document.querySelector<HTMLParagraphElement>("#address-instructions");
     const status = document.querySelector<HTMLParagraphElement>("#address-status");
+    const celebration = document.querySelector<HTMLDivElement>("#address-celebration");
     const button = form?.querySelector<HTMLButtonElement>("button");
     const fields = form?.querySelector("fieldset");
-    if (!form || !instructions || !status || !button || !fields || form.dataset.ready) return;
+    if (!form || !instructions || !status || !celebration || !button || !fields || form.dataset.ready) return;
 
     const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
     if (!invite || !inviteTokenPattern.test(invite)) return;
@@ -58,7 +77,7 @@ const fields = [
       event.preventDefault();
       if (button.disabled) return;
 
-      const address = Object.fromEntries(new FormData(form));
+      const { state, ...address } = Object.fromEntries(new FormData(form));
       button.disabled = true;
       fields.disabled = true;
       status.hidden = false;
@@ -67,12 +86,13 @@ const fields = [
         const response = await fetch(form.action, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ invite, id, address }),
+          body: JSON.stringify({ invite, id, address: { ...address, region: state } }),
         });
         const result = await response.json();
         if (response.ok && result.saved === true) {
           form.reset();
           form.hidden = true;
+          celebration.hidden = false;
           status.textContent = "Thanks! Your address is in Gil’s address book.";
         } else {
           status.textContent = result.error ?? "Your address could not be saved. Please try again.";
@@ -82,7 +102,8 @@ const fields = [
       } finally {
         button.disabled = false;
         fields.disabled = false;
-        status.focus();
+        status.focus({ preventScroll: !celebration.hidden });
+        if (!celebration.hidden) celebration.scrollIntoView({ block: "center", behavior: "instant" });
       }
     });
   }
@@ -133,6 +154,63 @@ const fields = [
   .save-address:disabled { opacity: 0.6; cursor: wait; }
   input:focus-visible, .save-address:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   #address-status { margin-top: 1rem; }
+  .address-celebration {
+    position: relative;
+    width: 6rem;
+    height: 5rem;
+    margin: 1.25rem auto 0;
+  }
+  .address-celebration:not([hidden]) + #address-status {
+    text-align: center;
+    font-weight: 700;
+  }
+  .thank-you-envelope {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3rem;
+    border-radius: 0.25rem;
+    background: var(--pine);
+    box-shadow: 0 4px 10px var(--shadow);
+  }
+  .thank-you-envelope::before,
+  .thank-you-envelope::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+  }
+  .thank-you-envelope::before {
+    bottom: 100%;
+    height: 1.45rem;
+    background: var(--pine);
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+  .thank-you-envelope::after {
+    inset-block: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--foam) 70%, var(--pine));
+    clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
+  }
+  .envelope-note {
+    position: absolute;
+    inset: auto 0.8rem 0.3rem;
+    height: 3.25rem;
+    border-radius: 0.2rem;
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow);
+    color: var(--love);
+    font-size: 1.35rem;
+    line-height: 2rem;
+    text-align: center;
+    transform: translateY(-1.1rem) rotate(-7deg);
+  }
+  :global([data-motion="full"]) .address-celebration:not([hidden]) .envelope-note {
+    animation: address-note-rise 750ms cubic-bezier(0.22, 0.68, 0.28, 1) both;
+  }
+  @keyframes address-note-rise {
+    from { transform: translateY(0.5rem); }
+    72% { transform: translateY(-1.25rem) rotate(-9deg); }
+    to { transform: translateY(-1.1rem) rotate(-7deg); }
+  }
   @media (max-width: 35rem) {
     .address-fields { grid-template-columns: 1fr; }
     .save-address { width: 100%; }
