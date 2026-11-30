@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.3.0](https://github.com/gildotdev/gil.dev/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **address-book:** collect optional email addresses ([a0f9ae0](https://github.com/gildotdev/gil.dev/commit/a0f9ae0d02e96108ff40348c0783017ce34396ba))
+
 ## [0.2.0](https://github.com/gildotdev/gil.dev/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
