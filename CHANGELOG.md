@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.2.0](https://github.com/gildotdev/gil.dev/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* **address-book:** export contacts as JSON, CSV, and vCard ([9fddade](https://github.com/gildotdev/gil.dev/commit/9fddadecb682057c2a28145f18723ae346435791))
+
 ## [0.1.0](https://github.com/gildotdev/gil.dev/releases/tag/v0.1.0) (2026-11-30)
 
 ### Added
