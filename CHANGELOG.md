@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.4.0](https://github.com/gildotdev/gil.dev/compare/v0.3.0...v0.4.0) (2026-11-30)
+
+
+### Features
+
+* **address-book:** add animated submission confirmation ([4d0613d](https://github.com/gildotdev/gil.dev/commit/4d0613dd49b8035c68829e6b9e3ab5d30210323c))
+
 ## [0.3.0](https://github.com/gildotdev/gil.dev/compare/v0.2.0...v0.3.0) (2026-11-30)
 
 
