@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.5.0](https://github.com/gildotdev/gil.dev/compare/v0.4.0...v0.5.0) (2026-11-30)
+
+
+### Features
+
+* **address-book:** email new submission notifications ([d2b6586](https://github.com/gildotdev/gil.dev/commit/d2b6586734f0c876a3029b9ffef93992ff508daf))
+
 ## [0.4.0](https://github.com/gildotdev/gil.dev/compare/v0.3.0...v0.4.0) (2026-11-30)
 
 
