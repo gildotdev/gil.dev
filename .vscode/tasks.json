@@ -23,6 +23,21 @@
       }
     },
     {
+      "label": "Export address book",
+      "detail": "Export contacts as JSON, CSV, and vCard to Downloads.",
+      "type": "process",
+      "command": "pnpm",
+      "args": ["address-book:export"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
       "label": "dev",
       "type": "process",
       "command": "pnpm",
