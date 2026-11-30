@@ -2,7 +2,11 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
-## Unreleased
+## [0.1.0](https://github.com/gildotdev/gil.dev/releases/tag/v0.1.0) (2026-11-30)
+
+### Added
+
+- Added an invitation-only address book for friends to share their mailing addresses. Submissions are encrypted before storage in Cloudflare D1 and can be decrypted locally for export.
 
 ### Changed
 
@@ -11,7 +15,7 @@ Release Please maintains this file from Conventional Commits when preparing a re
 - Updated Gil Publisher defaults and legacy-setting migration for the site's new monorepo paths.
 - Updated Gil Publisher to recursively publish wikilinked notes and their attachments while treating configured ignored folders as hard traversal boundaries.
 - Quoted generated YAML scalar values so clipping metadata containing colons, quotes, or URLs remains valid Astro frontmatter.
-- Added root-level, monorepo-aware Netlify build and publish configuration for the Astro app.
+- Migrated the Astro app to Cloudflare Workers, including live Micro.blog posts and prerendered garden pages.
 - Updated the Astro stack and GitHub Actions workflow, including pnpm dependency caching and a compatible Node.js pin.
 - Added a `reference` note stage so published clippings remain available from their parent notes and tag pages while staying out of prominent site listings and feeds.
 - Replaced recency-based note discovery with balanced garden paths, interactive filters and shuffling, related-note suggestions, and wider responsive discovery layouts.
