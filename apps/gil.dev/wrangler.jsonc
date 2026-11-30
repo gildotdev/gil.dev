@@ -1,11 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gil-dev",
+  "name": "www",
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    { "pattern": "gil.dev", "custom_domain": true },
+    { "pattern": "www.gil.dev", "custom_domain": true }
+  ],
   "cache": { "enabled": true },
   "assets": { "directory": "./dist/client", "binding": "ASSETS" },
   "d1_databases": [{
