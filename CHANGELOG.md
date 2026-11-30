@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.7.0](https://github.com/gildotdev/gil.dev/compare/v0.6.0...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* **vscode:** add address book export task ([422052b](https://github.com/gildotdev/gil.dev/commit/422052b2a40b5a349e8af4c45600f4b9a43b0fc6))
+
 ## [0.6.0](https://github.com/gildotdev/gil.dev/compare/v0.5.1...v0.6.0) (2026-11-30)
 
 
