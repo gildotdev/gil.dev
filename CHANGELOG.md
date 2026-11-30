@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.6.0](https://github.com/gildotdev/gil.dev/compare/v0.5.1...v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **social:** add site and address book sharing cards ([2a48bb2](https://github.com/gildotdev/gil.dev/commit/2a48bb278d44137080d8e9fb45f6374ec98633a7))
+
 ## [0.5.1](https://github.com/gildotdev/gil.dev/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
