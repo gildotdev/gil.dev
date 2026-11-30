@@ -68,7 +68,7 @@ export async function POST({ request, url, locals }) {
 
   const address = parseAddress(submission.address);
   if (!address) {
-    return json(400, { error: "Check your name, mailing address, and email address if provided." });
+    return json(400, { error: "Fill in the required fields and check your email address if you entered one." });
   }
   if (typeof submission.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(submission.id)) {
     return json(400, { error: "Reload the invitation and try again." });

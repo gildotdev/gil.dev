@@ -13,18 +13,24 @@ export const addressFields = {
   country: 120,
 };
 
+const optionalAddressFields = new Set(["email", "address2"]);
+const fieldsThatAllowNotApplicable = new Set(["address2", "region", "postalCode"]);
+
 export function parseAddress(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const address = {};
   for (const [field, maxLength] of Object.entries(addressFields)) {
-    const value = field === "email" && input.email === undefined ? "" : input[field];
+    const optional = optionalAddressFields.has(field);
+    const value = optional && input[field] === undefined ? "" : input[field];
     if (typeof value !== "string" || value.length > maxLength || /[\x00-\x1f\x7f]/u.test(value)) {
       return null;
     }
-    address[field] = value.trim();
+    const trimmed = value.trim();
+    if (!trimmed && !optional) return null;
+    address[field] = fieldsThatAllowNotApplicable.has(field) && trimmed.toUpperCase() === "N/A" ? "" : trimmed;
   }
   if (address.email && !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(address.email)) return null;
-  return address.name && address.address1 && address.country ? address : null;
+  return address;
 }
 
 export function submissionMetadata({ id, submitted_at, key_id }) {

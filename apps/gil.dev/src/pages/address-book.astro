@@ -3,39 +3,37 @@ import MainLayout from "../layouts/MainLayout.astro";
 import { addressFields } from "../lib/address-book.mjs";
 
 const fields = [
-  { name: "name", label: "Full name", autocomplete: "name", required: true, wide: true },
-  { name: "email", label: "Email address (optional)", type: "email", autocomplete: "email", wide: true },
-  { name: "address1", label: "Street address", autocomplete: "address-line1", required: true, wide: true },
-  { name: "address2", label: "Apartment, suite, or unit", autocomplete: "address-line2", wide: true },
+  { name: "name", label: "Full name", autocomplete: "name", wide: true },
+  { name: "email", label: "Email address (optional)", type: "email", autocomplete: "email", optional: true, wide: true },
+  { name: "address1", label: "Street address", autocomplete: "address-line1", wide: true },
+  { name: "address2", label: "Apartment, suite, or unit (optional)", autocomplete: "address-line2", optional: true, wide: true },
   { name: "city", label: "City or town", autocomplete: "address-level2" },
   { name: "region", formName: "state", label: "State, province, or region", autocomplete: "address-level1" },
   { name: "postalCode", label: "ZIP or postal code", autocomplete: "postal-code" },
-  { name: "country", label: "Country", autocomplete: "country-name", required: true },
+  { name: "country", label: "Country", autocomplete: "country-name" },
 ] as const;
 ---
 
 <MainLayout title="Send me your address" description="Share your mailing address with Gil Creque." noindex>
   <section class="address-card">
-    <p>Hi! I’d love to have your mailing address so I can send you a card sometime. Your details are encrypted before they’re saved in my address book. I get an email with your name and the email address you choose to share.</p>
+    <p>Hi! I’d love to have your mailing address so I can send you a card sometime. Your details are encrypted before they’re saved in my address book. I get an email with your name and any email address you share.</p>
     <p id="address-instructions">Open the invitation link Gil sent you to fill out this form.</p>
     <form id="address-form" method="post" action="/api/address-book" hidden>
-      <p>Fields marked with an asterisk are required.</p>
+      <p>Enter N/A if your address has no state or region, or no postal code.</p>
       <fieldset class="address-fields">
         {fields.map((field) => {
           const name = "formName" in field ? field.formName : field.name;
           const id = `address-${name}`;
           return (
             <div class:list={[("wide" in field) && "wide"]}>
-              <label for={id}>
-                {field.label}{("required" in field) && <span aria-hidden="true"> *</span>}
-              </label>
+              <label for={id}>{field.label}</label>
               <input
                 id={id}
                 type={"type" in field ? field.type : "text"}
                 name={name}
                 autocomplete={field.autocomplete}
                 maxlength={addressFields[field.name]}
-                required={"required" in field}
+                required={!("optional" in field)}
               />
             </div>
           );
