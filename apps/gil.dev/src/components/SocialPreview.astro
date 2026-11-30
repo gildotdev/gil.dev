@@ -1,0 +1,65 @@
+---
+interface SocialImage {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  type: string;
+}
+
+interface Props {
+  title?: string;
+  description: string;
+  type?: "website" | "article";
+  image?: string | SocialImage | null;
+  canonicalURL?: string;
+}
+
+const { title, description, type = "website", image, canonicalURL } = Astro.props;
+const site = "https://gil.dev";
+const pageURL = new URL(Astro.url.pathname, site).href;
+const defaultImage: SocialImage = {
+  src: "/img/digital-garden-social-card.jpg",
+  alt: "Gil Creque’s Digital Garden, illustrated with a laptop, plants, and a satellite.",
+  width: 1200,
+  height: 630,
+  type: "image/jpeg",
+};
+let imageURL = new URL(defaultImage.src, site).href;
+let imageDetails: SocialImage | undefined = defaultImage;
+
+if (image) {
+  try {
+    const url = new URL(typeof image === "string" ? image : image.src, pageURL);
+    if (url.protocol === "https:" || url.protocol === "http:") {
+      imageURL = url.href;
+      imageDetails = typeof image === "string" ? undefined : image;
+    }
+  } catch {
+    // Keep the default card when the content image URL is malformed.
+  }
+}
+
+const socialTitle = title || "Gil Creque’s Digital Garden";
+---
+
+<link rel="canonical" href={canonicalURL || pageURL} />
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content="Gil Creque’s Digital Garden" />
+<meta property="og:title" content={socialTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={pageURL} />
+<meta property="og:image" content={imageURL} />
+{imageDetails && (
+  <>
+    <meta property="og:image:type" content={imageDetails.type} />
+    <meta property="og:image:width" content={imageDetails.width} />
+    <meta property="og:image:height" content={imageDetails.height} />
+    <meta property="og:image:alt" content={imageDetails.alt} />
+  </>
+)}
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={socialTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={imageURL} />
+{imageDetails && <meta name="twitter:image:alt" content={imageDetails.alt} />}

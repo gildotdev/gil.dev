@@ -6,6 +6,7 @@ const {
   description,
   ogImage,
   canonicalURL,
+  socialType,
   pageAuthor,
   wide = false,
   noindex = false,
@@ -17,6 +18,7 @@ const pageTitle = title || frontmatter?.title;
 const pageDescription =
   description || frontmatter?.description || defaultDescription;
 import Footer from "../components/Footer.astro";
+import SocialPreview from "../components/SocialPreview.astro";
 import GardenNotes from "../components/GardenNotes.astro";
 import WiggleWrap from "../components/WiggleWrap.astro";
 import avatarImage from "../assets/avatar-pink-tv-ghibli-small.png";
@@ -25,7 +27,6 @@ import LatestPosts from "../components/LatestPosts.astro";
 import KnowledgeGarden from "../components/KnowledgeGarden.astro";
 import { Image } from "astro:assets";
 import "../styles/global.css";
-const resolvedOgImage = ogImage ?? avatarImage.src;
 ---
 
 <!doctype html>
@@ -45,18 +46,13 @@ const resolvedOgImage = ogImage ?? avatarImage.src;
     <meta name="description" content={pageDescription} />
     <meta name="author" content={pageAuthor ?? "Gil Creque"} />
 
-    <!-- Open Graph / Social Media
-  –––––––––––––––––––––––––––––––––––––––––––––––––– -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={`Gil Creque - ${pageTitle}`} />
-    <meta property="og:description" content={pageDescription} />
-    <meta property="og:image" content={resolvedOgImage} />
-    {canonicalURL && <meta property="og:url" content={canonicalURL} />}
-    {canonicalURL && <link rel="canonical" href={canonicalURL} />}
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={`Gil Creque - ${pageTitle}`} />
-    <meta name="twitter:description" content={pageDescription} />
-    <meta name="twitter:image" content={resolvedOgImage} />
+    <SocialPreview
+      title={isHome ? undefined : pageTitle}
+      description={pageDescription}
+      type={socialType}
+      image={ogImage}
+      canonicalURL={canonicalURL}
+    />
 
     <!-- Google Site Verification
   –––––––––––––––––––––––––––––––––––––––––––––––––– -->

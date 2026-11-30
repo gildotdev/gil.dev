@@ -12,9 +12,22 @@ const fields = [
   { name: "postalCode", label: "ZIP or postal code", autocomplete: "postal-code" },
   { name: "country", label: "Country", autocomplete: "country-name" },
 ] as const;
+
+const socialImage = {
+  src: "/img/address-book-social-card.jpg",
+  alt: "An illustrated teal envelope beside an invitation that says ‘Send me your address.’",
+  width: 1200,
+  height: 630,
+  type: "image/jpeg",
+};
 ---
 
-<MainLayout title="Send me your address" description="Share your mailing address with Gil Creque." noindex>
+<MainLayout
+  title="Send me your address"
+  description="Share your mailing address with Gil Creque so he can send you a card sometime."
+  ogImage={socialImage}
+  noindex
+>
   <section class="address-card">
     <p>Hi! I’d love to have your mailing address so I can send you a card sometime. Your details are encrypted before they’re saved in my address book. I get an email with your name and any email address you share.</p>
     <p id="address-instructions">Open the invitation link Gil sent you to fill out this form.</p>
