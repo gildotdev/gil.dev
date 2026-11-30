@@ -8,6 +8,7 @@ const {
   canonicalURL,
   pageAuthor,
   wide = false,
+  noindex = false,
 } = Astro.props;
 const useWideLayout = isHome || wide;
 const defaultDescription =
@@ -38,6 +39,8 @@ const resolvedOgImage = ogImage ?? avatarImage.src;
     <!-- Basic Page Needs
   –––––––––––––––––––––––––––––––––––––––––––––––––– -->
     <meta charset="utf-8" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {noindex && <meta name="referrer" content="no-referrer" />}
     <title>Gil Creque - {pageTitle}</title>
     <meta name="description" content={pageDescription} />
     <meta name="author" content={pageAuthor ?? "Gil Creque"} />

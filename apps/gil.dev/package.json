@@ -17,14 +17,14 @@
     "test": "node --no-experimental-require-module --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^14.4.9",
     "@astrojs/markdown-remark": "^7.3.4",
     "@astrojs/mdx": "^8.1.1",
-    "@astrojs/netlify": "^8.2.10",
     "@astrojs/rss": "^4.0.19",
     "astro": "^7.4.2",
     "astro-masonry": "^1.2.2",
-    "jsdom": "^26.1.0",
     "marked": "^18.1.1",
+    "parse5": "^8.1.1",
     "rxjs": "^7.8.2",
     "tslib": "^2.8.1",
     "unist-util-visit": "^5.1.0",
@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@types/jsdom": "^21.1.7",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "wrangler": "^4.169.0"
   }
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const distRoot = path.join(appRoot, "dist");
+const distRoot = path.join(appRoot, "dist", "client");
 const siteOrigin = "https://gil.dev";
 const serverRenderedPaths = new Set(["/blog", "/blog/", "/posts", "/posts/"]);
 const baseUrlFlag = process.argv.indexOf("--base-url");

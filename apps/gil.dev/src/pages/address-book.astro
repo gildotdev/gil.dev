@@ -1,0 +1,131 @@
+---
+import MainLayout from "../layouts/MainLayout.astro";
+import { addressFields } from "../lib/address-book.mjs";
+
+const fields = [
+  { name: "name", label: "Full name", autocomplete: "name", required: true, wide: true },
+  { name: "address1", label: "Street address", autocomplete: "address-line1", required: true, wide: true },
+  { name: "address2", label: "Apartment, suite, or unit", autocomplete: "address-line2", wide: true },
+  { name: "city", label: "City or town", autocomplete: "address-level2" },
+  { name: "region", label: "State, province, or region", autocomplete: "address-level1" },
+  { name: "postalCode", label: "ZIP or postal code", autocomplete: "postal-code" },
+  { name: "country", label: "Country", autocomplete: "country-name", required: true },
+] as const;
+---
+
+<MainLayout title="Send me your address" description="Share your mailing address with Gil Creque." noindex>
+  <section class="address-card">
+    <p>Hi! I’d love to have your mailing address so I can send you a card sometime. Your details are encrypted before they’re saved in my address book.</p>
+    <p id="address-instructions">Open the invitation link Gil sent you to fill out this form.</p>
+    <form id="address-form" method="post" action="/api/address-book" hidden>
+      <p>Fields marked with an asterisk are required.</p>
+      <fieldset class="address-fields">
+        {fields.map((field) => (
+          <label class:list={[("wide" in field) && "wide"]}>
+            {field.label}{("required" in field) && <span aria-hidden="true"> *</span>}
+            <input name={field.name} autocomplete={field.autocomplete} maxlength={addressFields[field.name]} required={"required" in field} />
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit">Save my address</button>
+    </form>
+    <p id="address-status" role="status" aria-live="polite" tabindex="-1" hidden></p>
+    <noscript><p>Enable JavaScript to open your invitation and submit the form.</p></noscript>
+  </section>
+</MainLayout>
+
+<script>
+  import { inviteTokenPattern } from "../lib/address-book.mjs";
+
+  function setupAddressForm() {
+    const form = document.querySelector<HTMLFormElement>("#address-form");
+    const instructions = document.querySelector<HTMLParagraphElement>("#address-instructions");
+    const status = document.querySelector<HTMLParagraphElement>("#address-status");
+    const button = form?.querySelector<HTMLButtonElement>("button");
+    const fields = form?.querySelector("fieldset");
+    if (!form || !instructions || !status || !button || !fields || form.dataset.ready) return;
+
+    const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+    if (!invite || !inviteTokenPattern.test(invite)) return;
+
+    form.dataset.ready = "true";
+    instructions.hidden = true;
+    form.hidden = false;
+    let id = crypto.randomUUID();
+    form.addEventListener("input", () => { id = crypto.randomUUID(); });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+
+      const address = Object.fromEntries(new FormData(form));
+      button.disabled = true;
+      fields.disabled = true;
+      status.hidden = false;
+      status.textContent = "Saving your address…";
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invite, id, address }),
+        });
+        const result = await response.json();
+        if (response.ok && result.saved === true) {
+          form.reset();
+          form.hidden = true;
+          status.textContent = "Thanks! Your address is in Gil’s address book.";
+        } else {
+          status.textContent = result.error ?? "Your address could not be saved. Please try again.";
+        }
+      } catch {
+        status.textContent = "Your address could not be saved. Please try again.";
+      } finally {
+        button.disabled = false;
+        fields.disabled = false;
+        status.focus();
+      }
+    });
+  }
+
+  setupAddressForm();
+  document.addEventListener("astro:page-load", setupAddressForm);
+  window.addEventListener("hashchange", setupAddressForm);
+</script>
+
+<style>
+  .address-card {
+    max-width: 38rem;
+    margin: 1rem auto 3rem;
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 1px solid currentColor;
+    border-radius: 0.75rem;
+  }
+  .address-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0;
+  }
+  .wide { grid-column: 1 / -1; }
+  label { display: block; }
+  input {
+    display: block;
+    width: 100%;
+    border: 1px solid currentColor;
+    border-radius: 0.35rem;
+    padding: 0.55rem 0.7rem;
+    margin-top: 0.3rem;
+  }
+  button {
+    border: 1px solid currentColor;
+    border-radius: 0.35rem;
+    padding: 0.65rem 1rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  input:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  #address-status { margin-top: 1rem; }
+  @media (max-width: 35rem) {
+    .address-fields { grid-template-columns: 1fr; }
+  }
+</style>

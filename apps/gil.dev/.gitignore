@@ -1,2 +1,7 @@
 # Local Netlify folder
 .netlify
+
+# Local Cloudflare bindings and state
+.dev.vars
+.dev.vars.*
+.wrangler/

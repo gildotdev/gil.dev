@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { setMicroblogPageCacheHeaders } from "../src/lib/cache.ts";
 
-test("caches Micro.blog pages at Netlify's durable edge cache", () => {
+test("caches Micro.blog pages at Workers Cache", () => {
   const headers = new Headers();
 
   setMicroblogPageCacheHeaders(headers);
@@ -13,7 +13,7 @@ test("caches Micro.blog pages at Netlify's durable edge cache", () => {
     "public, max-age=0, must-revalidate",
   );
   assert.equal(
-    headers.get("Netlify-CDN-Cache-Control"),
-    "public, durable, s-maxage=3600, stale-while-revalidate=86400",
+    headers.get("Cloudflare-CDN-Cache-Control"),
+    "public, s-maxage=3600, stale-if-error=86400",
   );
 });

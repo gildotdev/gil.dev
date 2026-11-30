@@ -1,4 +1,4 @@
-import { JSDOM } from "jsdom";
+import { defaultTreeAdapter as tree, html as htmlConstants, parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 
 const dateOptions: object = {
   year: "numeric",
@@ -10,23 +10,47 @@ export function formatPublishDate(publishDate: string | number | Date): string {
   return new Date(publishDate).toLocaleDateString("en-US", dateOptions);
 }
 
-export function extractFirstImage(html: string): string | null {
-  const doc = new JSDOM(html).window.document;
-  const img = doc.querySelector("img");
-  if (!img) return null;
-  const src = img.getAttribute("src");
-  if (!src) return null;
-  try {
-    new URL(src);
-    return src;
-  } catch {
-    return null;
+type ParentNode = DefaultTreeAdapterTypes.ParentNode;
+type ChildNode = DefaultTreeAdapterTypes.ChildNode;
+
+function* descendants(parent: ParentNode): Generator<ChildNode> {
+  for (const child of parent.childNodes) {
+    yield child;
+    if (tree.isElementNode(child)) yield* descendants(child);
   }
 }
 
+function textContent(parent: ParentNode): string {
+  return Array.from(descendants(parent), (node) => tree.isTextNode(node) ? node.value : "").join("");
+}
+
+export function htmlFragmentText(html: string): string {
+  return textContent(parseFragment(html));
+}
+
+function documentBody(document: DefaultTreeAdapterTypes.Document) {
+  const html = document.childNodes.find((node) => tree.isElementNode(node) && node.tagName === "html");
+  return html?.childNodes.find((node) => tree.isElementNode(node) && node.tagName === "body");
+}
+
+export function extractFirstImage(html: string): string | null {
+  for (const node of descendants(parse(html))) {
+    if (!tree.isElementNode(node) || node.tagName !== "img") continue;
+    const src = node.attrs.find((attribute) => attribute.name === "src")?.value;
+    if (!src) return null;
+    try {
+      new URL(src);
+      return src;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function generateDescription(html: string, maxLength = 155): string {
-  const doc = new JSDOM(html).window.document;
-  const text = (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+  const body = documentBody(parse(html));
+  const text = (body && tree.isElementNode(body) ? textContent(body) : "").replace(/\s+/g, " ").trim();
   if (text.length <= maxLength) return text;
   const truncated = text.slice(0, maxLength);
   const lastSpace = truncated.lastIndexOf(" ");
@@ -34,36 +58,31 @@ export function generateDescription(html: string, maxLength = 155): string {
 }
 
 export function truncateHTML(html: string, slug: string): string {
-  // Parse the HTML string into a DOM structure
-  const doc = new JSDOM(html).window.document;
+  const body = documentBody(parse(html));
+  if (!body || !tree.isElementNode(body)) return "";
 
-  // Select all media elements (images and videos)
-  const allMedia = doc.querySelectorAll("img, video");
+  const media = Array.from(descendants(body)).filter(
+    (node) => tree.isElementNode(node) && (node.tagName === "img" || node.tagName === "video"),
+  );
 
-  // Check if there is more than one media element
-  if (allMedia.length > 1) {
-    const parentNode = allMedia[0].parentNode;
+  if (media.length > 1) {
+    const [first, ...rest] = media;
+    for (const node of rest) tree.detachNode(node);
 
-    // Remove all media after the first one
-    for (let i = 1; i < allMedia.length; i++) {
-      allMedia[i].remove();
+    const parent = first.parentNode;
+    if (parent) {
+      const link = tree.createElement("a", htmlConstants.NS.HTML, [
+        { name: "href", value: `/posts/${slug}` },
+        { name: "style", value: "display: block; margin-top: 20px;" },
+      ]);
+      tree.insertText(link, "More...");
+      const next = parent.childNodes[parent.childNodes.indexOf(first) + 1];
+      if (next) tree.insertBefore(parent, link, next);
+      else tree.appendChild(parent, link);
     }
-
-    // Create the "More..." link
-    const moreLink = doc.createElement("a");
-    moreLink.href = `/posts/${slug}`;
-    moreLink.textContent = "More...";
-    moreLink.style.display = "block";
-    moreLink.style.marginTop = "20px";
-
-    // Insert the link after the first media
-    parentNode && parentNode.insertBefore(moreLink, allMedia[0].nextSibling);
   }
 
-  // Serialize the updated DOM back into a string
-  html = doc.body.innerHTML;
-
-  return html;
+  return serialize(body);
 }
 
 // export function timeAgo(time: string | number | Date) {

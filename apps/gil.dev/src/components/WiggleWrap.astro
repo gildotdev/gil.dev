@@ -1,11 +1,11 @@
 ---
-import { JSDOM } from "jsdom";
+import { htmlFragmentText } from "../lib/utils";
 
 const { text } = Astro.props;
 // Slots are serialized HTML: recover text before splitting it into characters.
 // Astro escapes each character again when rendering, so markup stays inert.
 const content = text ?? (Astro.slots.default
-  ? JSDOM.fragment(await Astro.slots.render("default")).textContent
+  ? htmlFragmentText(await Astro.slots.render("default"))
   : "");
 
 // Split into words (discard the whitespace tokens — spacing is handled via CSS)

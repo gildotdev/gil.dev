@@ -2,7 +2,7 @@ import mdx from "@astrojs/mdx";
 import { unified } from "@astrojs/markdown-remark";
 import { defineConfig } from "astro/config";
 import tailwindcss from '@tailwindcss/vite';
-import netlify from '@astrojs/netlify';
+import cloudflare from '@astrojs/cloudflare';
 import remarkWikilinks from './src/lib/remark-wikilinks.ts';
 
 // https://astro.build/config
@@ -10,6 +10,7 @@ export default defineConfig({
   // Preserve spacing between inline elements across the Astro 7 upgrade.
   compressHTML: true,
   output: "static",
+  session: false,
   markdown: {
     processor: unified({ remarkPlugins: [remarkWikilinks] }),
     shikiConfig: { theme: "css-variables" },
@@ -25,5 +26,5 @@ export default defineConfig({
     "/blog": "/posts/1",
   },
   // Live collections require an adapter for on-demand rendering
-  adapter: netlify(),
+  adapter: cloudflare({ imageService: "compile" }),
 });

@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gil-dev",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "cache": { "enabled": true },
+  "assets": { "directory": "./dist/client", "binding": "ASSETS" },
+  "d1_databases": [{
+    "binding": "ADDRESS_BOOK",
+    "database_name": "gil-dev-address-book",
+    "database_id": "e45858e3-2463-4b86-8985-655f883bb8df"
+  }],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

@@ -56,10 +56,7 @@ function mapItem(item: any): { id: string; data: MicroblogPost } {
 }
 
 async function fetchAllPosts(): Promise<any[]> {
-  // Use process.env first (reliably available in Node.js at Netlify build time).
-  // Fall back to import.meta.env for the Astro dev server.
-  const token =
-    process.env.SECRET_MICROBLOG_TOKEN ?? import.meta.env.SECRET_MICROBLOG_TOKEN;
+  const token = process.env.SECRET_MICROBLOG_TOKEN;
   if (!token) return [];
 
   const response = await fetch('https://micro.blog/micropub?q=source', {

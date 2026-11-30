@@ -54,8 +54,6 @@ pnpm --filter @gilcreque/gil.dev build
 pnpm --filter @gilcreque/gil-publisher typecheck
 ```
 
-The site test checks post HTML processing with Lambda's module-loading restrictions. jsdom stays on 26.x because newer releases require CommonJS-to-ESM loading that Lambda disables by default.
-
 ## Add a note
 
 Create a note with the expected frontmatter from the repository root:
@@ -108,9 +106,9 @@ After installation, reload Obsidian (or disable and re-enable Gil Publisher), op
 
 ## Colophon
 
-[Astro](https://astro.build/) powers the site and its content collections, [Netlify](https://www.netlify.com/) hosts it, and Markdown and MDX keep the writing close to the source. The design goal is a site that feels personal, quick to load, and easy to keep tending—and, occasionally, it is fueled by [burritos 🌯](https://gil.dev/chipotle).
+[Astro](https://astro.build/) powers the site and its content collections, and Markdown and MDX keep the writing close to the source. The design goal is a site that feels personal, quick to load, and easy to keep tending—and, occasionally, it is fueled by [burritos 🌯](https://gil.dev/chipotle).
 
-Netlify reads the root [`netlify.toml`](netlify.toml), builds only the Astro workspace package, and publishes `apps/gil.dev/dist`. Keep the Netlify base directory at the repository root and set the package directory to `apps/gil.dev` so Netlify detects Astro and deploys the adapter-generated SSR function.
+See the [Cloudflare deployment guide](apps/gil.dev/DEPLOY.md).
 
 ## Versioning and releases
 

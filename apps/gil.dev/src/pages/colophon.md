@@ -11,7 +11,7 @@ This site is a digital garden built to make publishing small, useful pieces of w
 - Powered by [Astro 7](https://astro.build/) with Markdown and MDX content collections.
 - Styled with [Tailwind CSS 4](https://tailwindcss.com/) and a small set of site-specific styles.
 - Organized as a [pnpm](https://pnpm.io/) monorepo containing the website and Gil Publisher, the custom Obsidian plugin that publishes notes and their related files.
-- Built and hosted on [Netlify](https://netlify.com/).
+- Hosted on [Cloudflare Workers](https://workers.cloudflare.com/).
 
 ## Type and color
 

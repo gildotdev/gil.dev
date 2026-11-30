@@ -7,9 +7,7 @@ import {
   truncateHTML,
 } from '../src/lib/utils.ts';
 
-// Run with --no-experimental-require-module to match Lambda's default.
-// Importing these utilities alone reproduced the jsdom 30 production crash.
-test('renders post metadata with Lambda module loading', () => {
+test('renders post metadata and decodes HTML entities', () => {
   const html = marked.parse('A **garden** &amp; a note.\n\n![Photo](https://example.com/photo.jpg)');
   assert.equal(extractFirstImage(html), 'https://example.com/photo.jpg');
   assert.equal(generateDescription(html), 'A garden & a note.');
