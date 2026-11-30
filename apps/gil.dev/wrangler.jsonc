@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "www",
+  "account_id": "2862245a74b588ee7841686b682c209d",
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],

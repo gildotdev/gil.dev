@@ -29,14 +29,14 @@ The key generation command creates the private key with owner-only permissions. 
 
 Share `https://gil.dev/address-book#invite=YOUR_INVITE_TOKEN`. Anyone with the link can submit a mailing address. Replace `ADDRESS_BOOK_INVITE` to invalidate previous links. The API accepts writes with a valid invite. It has no read endpoint.
 
-The Worker receives the form over HTTPS and encrypts each address with a fresh AES-256-GCM key, which it wraps with the owner's RSA-OAEP public key. D1 stores the encrypted address, wrapped key, nonce, key fingerprint, submission ID, and time. The owner runs the following export locally with their private key.
+The Worker receives the form over HTTPS and encrypts each address with a fresh AES-256-GCM key, which it wraps with the owner's RSA-OAEP public key. D1 stores the encrypted address, wrapped key, nonce, key fingerprint, submission ID, and time.
+
+Run the export from the repository root while signed in to Wrangler.
 
 ```sh
-pnpm exec wrangler d1 execute ADDRESS_BOOK --config wrangler.jsonc --remote --json \
-  --command 'SELECT * FROM address_submissions ORDER BY submitted_at, id' > /path/to/encrypted-rows.json
-node scripts/address-book.mjs export /path/to/encrypted-rows.json /path/to/addresses.json /path/to/private.pem
+pnpm address-book:export
 ```
 
-The export command creates a plaintext JSON file with owner-only permissions and refuses to overwrite an existing file. Pass multiple private-key paths at the end of the command if the database contains submissions encrypted under different keys.
+The command uses `~/.config/gil-dev/address-book/private.pem` and saves timestamped JSON, CSV, and vCard (`.vcf`) files in `~/Downloads`. All three contain decrypted addresses, have owner-only permissions, and use the same base filename. The command refuses to overwrite an existing file. To choose a destination or use a restored key, run `pnpm address-book:export /path/to/addresses.json /path/to/private.pem`. The CSV and VCF files are saved alongside the JSON file. Pass additional key paths if addresses were encrypted under different keys.
 
 For local testing, run the migration with `--local` in place of `--remote`, put a test invite and test public key in the ignored `.dev.vars` file, and run `pnpm dev`. If using `.dev.vars` and testing Micro.blog, include its local token there as well. Use synthetic addresses in local and deployment smoke tests.

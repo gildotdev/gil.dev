@@ -12,6 +12,7 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "check": "pnpm test && pnpm typecheck && pnpm build && pnpm --filter @gilcreque/gil.dev check:links",
+    "address-book:export": "node apps/gil.dev/scripts/address-book.mjs export-remote",
     "new:note": "pnpm --filter @gilcreque/gil.dev new:note",
     "plugin:dev": "pnpm --filter @gilcreque/gil-publisher dev",
     "plugin:build": "pnpm --filter @gilcreque/gil-publisher build",
