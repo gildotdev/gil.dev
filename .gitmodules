@@ -1,0 +1,3 @@
+[submodule "libs/gilcreque.blog"]
+	path = libs/gilcreque.blog
+	url = https://github.com/gildotdev/gilcreque.blog.git
