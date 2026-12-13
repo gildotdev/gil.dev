@@ -1,0 +1,102 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "holla-back-local",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/watch/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "holla-back-local",
+      "database_id": "00000000-0000-4000-8000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "VIDEOS",
+      "bucket_name": "holla-back-local-videos"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOM_UPDATES",
+        "class_name": "RoomUpdates"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "room-updates-v1",
+      "new_sqlite_classes": [
+        "RoomUpdates"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EMAIL_SIGNIN_LIMIT",
+      "namespace_id": "709616",
+      "simple": {
+        "limit": 4,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_READ_LIMIT",
+      "namespace_id": "709611",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_WRITE_LIMIT",
+      "namespace_id": "709612",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "JOIN_LIMIT",
+      "namespace_id": "709613",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "UPLOAD_LIMIT",
+      "namespace_id": "709614",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    },
+    {
+      "name": "ROOM_UPLOAD_LIMIT",
+      "namespace_id": "709615",
+      "simple": {
+        "limit": 24,
+        "period": 60
+      }
+    }
+  ],
+  "dev": {
+    "host": "localhost"
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}

@@ -2,7 +2,7 @@
 
 ![A laptop and plants beneath a starry sky, representing a digital garden](apps/gil.dev/public/img/gil-dev-digital-garden-banner.png)
 
-This pnpm workspace contains [gil.dev](https://gil.dev), my personal digital garden, and Gil Publisher, the Obsidian plugin I use to publish notes to it.
+This pnpm workspace contains [gil.dev](https://gil.dev), my personal digital garden, Gil Publisher, the Obsidian plugin I use to publish notes to it, and [Holla Back](https://holla.gil.dev), a video messaging app.
 
 I’m a Director of Engineering and full-stack web developer at [Codecraft Works](https://www.codecraftworks.com/), where I lead development on an education technology platform. My work spans Astro, Firebase, Google Cloud, .NET, AWS, and STEM education. Outside of work, I help organize [Google Developer Group Space Coast](https://gdg.community.dev/gdg-space-coast/), [Space Coast Devs](https://space-coast.dev/), and contribute to [Space Coast Mesh](https://scmesh.org/). I also volunteer with [c11y](https://c11y.org/), a cybersecurity team for students in grades 6–12.
 
@@ -11,11 +11,13 @@ I’m a Director of Engineering and full-stack web developer at [Codecraft Works
 ```text
 apps/
 ├── gil.dev/          # Astro site and its content
-└── gil-publisher/    # Obsidian publishing plugin
+├── gil-publisher/    # Obsidian publishing plugin
+└── holla-back/       # Video messaging app
 ```
 
 - [`apps/gil.dev`](apps/gil.dev) contains the Astro application, Markdown and MDX content, tests, and note-creation script.
 - [`apps/gil-publisher`](apps/gil-publisher) contains the TypeScript source, build configuration, and generated bundle for the Obsidian plugin.
+- [`apps/holla-back`](apps/holla-back) contains the Cloudflare Worker, web client, and D1 migrations for Holla Back.
 - [`pnpm-workspace.yaml`](pnpm-workspace.yaml) defines the workspace and the dependencies allowed to run install-time build scripts.
 - [`pnpm-lock.yaml`](pnpm-lock.yaml) is the repository's only dependency lockfile.
 
@@ -31,7 +33,7 @@ Install every workspace dependency from the repository root:
 pnpm install --frozen-lockfile
 ```
 
-Keep dependency changes in the root `pnpm-lock.yaml`. Do not create npm lockfiles or install dependencies separately inside either app. Use `pnpm --filter <package> add <dependency>` when adding a dependency to one workspace package.
+Keep dependency changes in the root `pnpm-lock.yaml`. Install dependencies from the workspace root and use `pnpm --filter <package> add <dependency>` to update an app's dependencies.
 
 ## Common commands
 
@@ -52,6 +54,8 @@ The site development server runs at `http://localhost:1716` by default. Package-
 ```bash
 pnpm --filter @gilcreque/gil.dev build
 pnpm --filter @gilcreque/gil-publisher typecheck
+pnpm --filter @gilcreque/holla-back db:local
+pnpm --filter @gilcreque/holla-back dev
 ```
 
 ## Add a note
@@ -119,6 +123,6 @@ See the [Cloudflare deployment guide](apps/gil.dev/DEPLOY.md).
 - `feat!: change public URLs` or a `BREAKING CHANGE:` footer bumps the major version.
 - `docs:`, `chore:`, and other non-release changes alone do not trigger a release.
 
-After a successful workspace check on `main`, the workflow opens or updates a release PR containing the version bump and changelog. Merging that PR creates the `vX.Y.Z` tag and GitHub release; neither private workspace package is published to npm.
+After a successful workspace check on `main`, the workflow opens or updates a release PR containing the version bump and changelog. Merging that PR creates the `vX.Y.Z` tag and GitHub release. All workspace packages are private.
 
 In GitHub Settings → Actions → General, enable **Allow GitHub Actions to create and approve pull requests**. The workflow uses the built-in `GITHUB_TOKEN`; if branch protection requires checks on Release Please PRs, use a GitHub App token or suitable personal access token, or manually run the workflow on the release branch.

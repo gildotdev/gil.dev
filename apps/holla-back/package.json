@@ -1,0 +1,20 @@
+{
+  "name": "@gilcreque/holla-back",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.jsonc --var LOCAL_DEMO:true",
+    "db:local": "wrangler d1 migrations apply DB --config wrangler.jsonc --local",
+    "db:remote": "wrangler d1 migrations apply DB --config wrangler.deploy.jsonc --remote",
+    "check": "pnpm run build",
+    "deploy": "wrangler deploy --config wrangler.deploy.jsonc",
+    "build": "node --check src/worker.js && node --check src/accounts.js && node --check src/email-accounts.js && node --check src/profiles.js && node --check src/notifications.js && node --check src/room-updates.js && node --check src/social.js && node --check public/app.js && node --check public/dual-camera.js && node --check public/live-recording.js && node --check public/sw.js && wrangler deploy --config wrangler.jsonc --dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  },
+  "dependencies": {
+    "@atproto/oauth-client-node": "0.5.25"
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="light" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf4ed">
+  <link rel="canonical" href="https://holla.gil.dev/">
+  <title>Holla Back · Video messages</title>
+  <meta name="description" content="Send short video messages and catch up on your own time.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Holla Back">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Holla Back · Private video messages">
+  <meta property="og:description" content="Send short video messages and catch up on your own time.">
+  <meta property="og:url" content="https://holla.gil.dev/">
+  <meta property="og:image" content="https://holla.gil.dev/media/holla-share-gil.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Holla Back share card with Gil Creque peeking through a pink retro TV.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Holla Back · Private video messages">
+  <meta name="twitter:description" content="Send short video messages and catch up on your own time.">
+  <meta name="twitter:image" content="https://holla.gil.dev/media/holla-share-gil.jpg">
+  <meta name="twitter:image:alt" content="Holla Back share card with Gil Creque peeking through a pink retro TV.">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="camera" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2.5"/><path d="m15 10 5-3v10l-5-3"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-4A8.5 8.5 0 1 1 21 11.5Z"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m2-2 3-3a4 4 0 0 0-6-6l-3 3"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7m1-12v5h-5"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 3 2 4-5 5 5"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <div class="app">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand"><span class="brand-icon"><svg class="icon"><use href="#camera"/></svg></span><span>holla<span class="brand-accent">.</span>back</span></div>
+      <div class="sidebar-main">
+        <section aria-labelledby="public-rooms-label">
+          <div class="room-label"><h2 id="public-rooms-label">Public rooms</h2></div>
+          <div id="public-rooms"></div>
+          <p id="sidebar-public-empty" class="sidebar-empty" hidden>No public rooms yet.</p>
+        </section>
+        <section id="your-rooms" class="your-rooms" aria-labelledby="your-rooms-label" hidden>
+          <div class="room-label"><h2 id="your-rooms-label">Your rooms</h2><button id="new-room-small" hidden class="icon-button" aria-label="New room"><svg class="icon"><use href="#plus"/></svg></button></div>
+          <nav id="rooms" aria-label="Your rooms"></nav>
+        </section>
+      </div>
+      <div class="sidebar-account" id="sidebar-account" hidden>
+        <button id="account-menu" class="button secondary" type="button" aria-label="Account"><svg class="icon" aria-hidden="true"><use href="#account"/></svg><span>Account</span></button>
+      </div>
+      <div id="sidebar-footer" class="sidebar-footer">
+        <span class="privacy-icon"><svg class="icon"><use href="#lock"/></svg></span>
+        <div><strong>Room access</strong><small>Private rooms are invite only.</small></div>
+        <button id="share-site" class="icon-button share-site" type="button" aria-label="Share Holla Back" title="Share Holla Back"><svg class="icon" aria-hidden="true"><use href="#link"/></svg></button>
+        <button id="theme-toggle" class="icon-button theme-toggle" aria-label="Dark theme" aria-pressed="false" title="Toggle dark theme">
+          <svg class="icon moon" aria-hidden="true"><use href="#moon"/></svg><svg class="icon sun" aria-hidden="true"><use href="#sun"/></svg>
+        </button>
+      </div>
+    </aside>
+    <main id="main" class="main">
+      <header class="room-header">
+        <button id="mobile-menu" class="icon-button mobile-menu" aria-label="Rooms" aria-expanded="false" aria-controls="sidebar"><svg class="icon"><use href="#menu"/></svg></button>
+        <span id="header-avatar" class="room-avatar" aria-hidden="true"><svg class="icon"><use href="#globe"/></svg></span>
+        <div class="room-heading"><h1 id="room-title">Public rooms</h1><p id="room-detail" hidden></p></div>
+        <div class="header-actions">
+          <button id="refresh-room" class="icon-button" aria-label="Refresh conversation" hidden><svg class="icon"><use href="#refresh"/></svg></button>
+          <button id="room-visibility" class="icon-button" type="button" aria-label="Room visibility" title="Room visibility" hidden><svg class="icon"><use href="#globe"/></svg></button>
+          <button id="edit-room-icon" class="icon-button" type="button" aria-label="Edit room icon" title="Edit room icon" hidden><svg class="icon"><use href="#photo"/></svg></button>
+          <button id="invite-room" class="button secondary" hidden><svg class="icon"><use href="#link"/></svg><span>Invite</span></button>
+          <button id="sign-in-header" class="button secondary" type="button" hidden>Sign in</button>
+          <button id="new-room-header" hidden class="button secondary"><svg class="icon"><use href="#plus"/></svg><span>New room</span></button>
+        </div>
+      </header>
+      <section id="live-recording" class="live-recording" aria-label="Live recording" hidden>
+        <div class="live-recording-actions">
+          <p id="live-label" role="status"></p>
+          <div class="live-recording-controls">
+            <button id="unmute-live" class="button primary" type="button" hidden>Unmute</button>
+            <button id="watch-live" class="button secondary" type="button">Watch live</button>
+          </div>
+        </div>
+        <video id="live-video" controls playsinline hidden aria-label="Live room video"></video>
+      </section>
+      <div id="conversation" class="conversation">
+        <div id="directory" class="directory">
+          <p id="directory-empty" class="directory-empty">Loading rooms…</p>
+          <nav id="directory-rooms" aria-label="Browse public rooms"></nav>
+        </div>
+        <div id="feed" class="feed" hidden></div>
+      </div>
+      <button id="latest-videos" class="button secondary latest-videos" type="button" hidden>New videos · Jump to latest</button>
+      <footer id="join-to-post" class="composer" hidden>
+        <button id="join-public-room" class="button primary" type="button">Join to post</button>
+      </footer>
+      <footer id="composer" class="composer" hidden>
+        <div class="composer-copy"><strong>Send a video</strong><span>Record up to 60 seconds or upload a clip up to 25 MB.</span></div>
+        <div class="composer-actions">
+          <button id="upload-clip" class="button secondary"><svg class="icon"><use href="#upload"/></svg><span>Upload</span></button>
+          <button id="primary-action" class="button primary"><svg class="icon"><use href="#camera"/></svg><span>Record</span></button>
+        </div>
+      </footer>
+    </main>
+  </div>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-header"><h2 id="dialog-title"></h2><button id="close-dialog" class="icon-button" aria-label="Close" type="button"><svg class="icon"><use href="#close"/></svg></button></div>
+    <div id="dialog-content"></div>
+  </dialog>
+</body>
+</html>

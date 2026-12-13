@@ -1,0 +1,5 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' wss://holla.gil.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  Permissions-Policy: camera=(self), microphone=(self)
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff

@@ -1,0 +1,4 @@
+CREATE TABLE room_icons (
+  room_id TEXT PRIMARY KEY NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  jpeg BLOB NOT NULL CHECK (length(jpeg) BETWEEN 5 AND 32768)
+);
