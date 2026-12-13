@@ -1,0 +1,63 @@
+---
+import { fetchWebmentionReplies } from "../../../../libs/webmentions.mjs";
+import { formatPublishDate } from "../lib/utils";
+
+interface Props {
+  target: string;
+}
+
+Astro.response.headers.set("Cache-Control", "no-store");
+const replies = await fetchWebmentionReplies(Astro.props.target).catch(() => []);
+---
+
+{replies.length > 0 && (
+  <section class="web-replies" aria-labelledby="web-replies-heading">
+    <h2 id="web-replies-heading">Replies from other sites</h2>
+    <ul>
+      {replies.map((reply) => (
+        <li>
+          <a href={reply.url} rel="ugc nofollow">{reply.author}</a>
+          {reply.published && (
+            <time datetime={reply.published}>{formatPublishDate(reply.published)}</time>
+          )}
+          <p>{reply.text}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<style>
+  .web-replies {
+    margin-top: 2rem;
+    border-top: 1px solid var(--highlight-med);
+    padding-top: 1rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+  }
+
+  ul {
+    list-style: none;
+    padding-left: 0;
+  }
+
+  li + li {
+    border-top: 1px solid var(--highlight-med);
+    padding-top: 0.6rem;
+  }
+
+  time {
+    margin-left: 0.55rem;
+    color: var(--quiet);
+    font-size: 0.65rem;
+  }
+
+  p {
+    white-space: pre-wrap;
+  }
+</style>

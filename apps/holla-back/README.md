@@ -88,6 +88,14 @@ On mobile, the feed gently snaps to nearby video cards. Opening a video link cen
 
 The home page and video links include Open Graph and X card metadata. Public video links show the room name, the caption when present, and a frame from the video when a poster is available. Private video links use a generic Holla Back card. Public video links also advertise an embedded player. When the embed lacks a room member’s session, it links to the public video on Holla Back.
 
+## Replies from other websites
+
+Public video permalinks include [microformats2 post markup](https://microformats.org/wiki/h-entry). A native video reply links to its original video with `u-in-reply-to` while that video is available.
+
+To receive [Webmentions](https://www.w3.org/TR/webmention/), add the Holla Back hostname to your [Webmention.io](https://webmention.io/) account and enable moderation for that site. The homepage advertises the shared gil.dev receiver so Webmention.io can verify the hostname. Set `vars.WEBMENTION_ENDPOINT` in `wrangler.deploy.jsonc` to the same public receiver URL, `https://webmention.io/gil.dev/webmention`, to enable discovery on public video permalinks and display their replies. Use the dashboard to approve or remove replies.
+
+Senders publish a reply on their own site, link to the video's `/watch/…` permalink, and send a Webmention. Mark the link `u-in-reply-to` within the reply's `h-entry` so Webmention.io classifies it as a reply. Holla Back reads the public feed for that video and shows up to 20 recent text replies with their source links. You can open **Replies from other sites** on any public video card. The section opens automatically when you visit the video's permalink. The section and endpoint are available for public videos only.
+
 ## Video posters
 
 New recordings and uploads get a JPEG preview made from a video frame in the sender’s browser. Posters are deleted with their clips. Older clips can show their first frame when they scroll into view, depending on the browser’s video support. The app limits each saved poster to 32 KB and all saved posters to 64 MB in D1.

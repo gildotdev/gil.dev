@@ -6,7 +6,29 @@ const videoCard = {
 const playerWidth = 640;
 const playerHeight = 360;
 
-export async function videoSharePage(assets, request, canonical, preview) {
+const htmlEntities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => htmlEntities[char]);
+
+function publicVideoEntry(canonical, preview, title, hasPoster) {
+  const [, , room, clip] = canonical.pathname.split("/");
+  const published = new Date(preview.created_at).toISOString();
+  const parent = preview.reply_to_id
+    ? `<a class="u-in-reply-to reply-reference" href="/watch/${room}/${escapeHtml(preview.reply_to_id)}">In reply to a video</a>`
+    : "";
+  const poster = hasPoster ? ` poster="${escapeHtml(canonical.pathname)}/poster.jpg"` : "";
+  return `<article id="shared-video-entry" class="clip h-entry">
+    <h2><a class="p-name u-url u-uid" href="${escapeHtml(canonical.href)}">${escapeHtml(title)}</a></h2>
+    <div class="clip-author"><span class="p-author h-card"><strong class="p-name">${escapeHtml(preview.author)}</strong></span>
+    <time class="dt-published" datetime="${published}">${published.slice(0, 10)}</time></div>
+    ${parent}
+    <div class="e-content">
+      <video class="u-video" controls playsinline preload="none" src="/api/rooms/${room}/clips/${clip}"${poster}></video>
+      ${preview.caption ? `<p>${escapeHtml(preview.caption)}</p>` : ""}
+    </div>
+  </article>`;
+}
+
+export async function videoSharePage(assets, request, canonical, preview, endpoint) {
   const asset = await assets.fetch(new URL("/", request.url));
   if (!asset.ok) return asset;
   const title = preview ? "A video in " + preview.name + " · Holla Back" : "A video for you · Holla Back";
@@ -40,7 +62,13 @@ export async function videoSharePage(assets, request, canonical, preview) {
     ['name', 'twitter:player:height', playerHeight],
   ].map(([attribute, key, value]) => `<meta ${attribute}="${key}" content="${value}">`).join("") : "";
   const page = new HTMLRewriter()
-    .on("head", { element(tag) { if (playerTags) tag.append(playerTags, { html: true }); } })
+    .on("head", { element(tag) {
+      if (playerTags) tag.append(playerTags, { html: true });
+      if (preview && endpoint) tag.append(`<link rel="webmention" href="${escapeHtml(endpoint)}">`, { html: true });
+    } })
+    .on("#conversation", { element(tag) {
+      if (preview) tag.prepend(publicVideoEntry(canonical, preview, title, hasPoster), { html: true });
+    } })
     .on("title", { element(tag) { tag.setInnerContent(title); } })
     .on('link[rel="canonical"]', { element(tag) { tag.setAttribute("href", canonical.href); } })
     .on("meta", {

@@ -26,6 +26,14 @@ The key generation command creates the private key with owner-only permissions. 
 2. Save a copy of the Netlify web records for rollback. Attach `gil.dev` to the Worker as a [Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Preserve or recreate the current `www` redirect if it exists. Cloudflare may require removing a conflicting web record before attaching the domain.
 3. Repeat the smoke tests on `https://gil.dev`. Keep the Netlify deployment available until that verification is complete. To roll back the site, detach the Worker custom domain and restore the Netlify web records.
 
+## Webmentions on garden notes
+
+Original notes with a gil.dev canonical URL publish microformats2 markup. Notes marked as references and pages with an external canonical URL, including the Micro.blog mirrors, use the original site for replies.
+
+Add `https://gil.dev` as a site in [Webmention.io](https://webmention.io/) and enable moderation for it. Add the receiver URL from the dashboard as `PUBLIC_WEBMENTION_ENDPOINT` in `apps/gil.dev/.env` or in the build environment. For example, `PUBLIC_WEBMENTION_ENDPOINT=https://webmention.io/gil.dev/webmention`. The value is public and must be present at build time because the notes are prerendered.
+
+After building and deploying, send a [Webmention](https://www.w3.org/TR/webmention/) from a public reply with a `u-in-reply-to` link to a note’s canonical URL. Approve it in the Webmention.io dashboard and reload the note to see it below the content. The site reads up to 20 recent public text replies for each note and links to the source.
+
 ## Collect and export addresses
 
 Share `https://gil.dev/address-book#invite=YOUR_INVITE_TOKEN`. Anyone with the link can submit their name and mailing address. Email and apartment, suite, or unit are optional. For a region or postal code that does not apply, enter `N/A`. Replace `ADDRESS_BOOK_INVITE` to invalidate previous links. The API accepts writes with a valid invite. It has no read endpoint.

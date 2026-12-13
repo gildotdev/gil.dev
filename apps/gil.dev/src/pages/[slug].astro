@@ -3,6 +3,8 @@ import { getCollection, render } from "astro:content";
 import { marked } from "marked";
 import NoteCard from "../components/NoteCard.astro";
 import MainLayout from "../layouts/MainLayout.astro";
+import WebReplies from "../components/WebReplies.astro";
+import { webmentionEndpoint } from "../../../../libs/webmentions.mjs";
 import { formatPublishDate, generateDescription } from "../lib/utils.ts";
 import { getTagHref } from "../lib/tags.ts";
 import {
@@ -74,6 +76,13 @@ const authors = (Array.isArray(author) ? author : author ? [author] : []).map(
   (name) => name.replace(/^\[\[|\]\]$/g, ""),
 );
 const originalSource = canonicalURL ?? source;
+const noteUrl = new URL(Astro.url.pathname, "https://gil.dev");
+const canonical = URL.parse(canonicalURL ?? noteUrl.href);
+const ownNote = status !== "reference" && canonical?.origin === noteUrl.origin;
+const endpoint = ownNote && webmentionEndpoint({
+  WEBMENTION_ENDPOINT: import.meta.env.PUBLIC_WEBMENTION_ENDPOINT,
+});
+if (canonical) canonical.hash = "";
 
 ---
 
@@ -86,6 +95,10 @@ const originalSource = canonicalURL ?? source;
   pageAuthor={authors.join(", ") || undefined}
   wide
 >
+  <Fragment slot="head">
+    {endpoint && <link rel="webmention" href={endpoint} />}
+  </Fragment>
+
   <nav class="note-breadcrumb" aria-label="Note navigation">
     <a href="/notes">← All notes</a>
     <span aria-hidden="true">/</span>
@@ -191,8 +204,20 @@ const originalSource = canonicalURL ?? source;
       <a class="note-all-link" href="/notes">Explore all notes →</a>
     </aside>
 
-    <article class="note-content">
-      <Content />
+    <article class:list={["note-content", { "h-entry": ownNote }]}>
+      {ownNote && canonical && (
+        <>
+          <data class="p-name" value={title} hidden></data>
+          <a class="u-url u-uid" href={canonical.href} hidden>{title}</a>
+          {authors.map((name) => <data class="p-author" value={name} hidden></data>)}
+          {published && <time class="dt-published" datetime={String(published)} hidden></time>}
+          <time class="dt-updated" datetime={String(updated)} hidden></time>
+        </>
+      )}
+      <div class:list={["note-body", { "e-content": ownNote }]}>
+        <Content />
+      </div>
+      {endpoint && canonical && <WebReplies target={canonical.href} server:defer />}
     </article>
   </div>
 
@@ -247,7 +272,7 @@ const originalSource = canonicalURL ?? source;
     max-width: 42rem;
   }
 
-  :global(.note-content > h1:first-child) {
+  :global(.note-body > h1:first-child) {
     display: none;
   }
 

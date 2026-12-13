@@ -261,7 +261,58 @@ function clipCard(clip, existing) {
   actions.append(button("Share link", "clip-action", () => openVideoShare(clip, state.room)));
   if (!state.visiting && (own || state.room.owned)) actions.append(button("Delete video", "remove", () => openDelete(clip, state.room)));
   article.append(actions);
+  if (state.room.is_public && state.webmentionsAvailable) article.append(webReplies(clip));
   return article;
+}
+
+function webReplies(clip) {
+  const path = videoLink(state.room, clip.id) + "/replies";
+  const section = element("details", "web-replies");
+  const summary = element("summary", "", "Replies from other sites");
+  const content = element("div");
+  const status = element("p");
+  status.setAttribute("role", "status");
+  section.append(summary, content);
+
+  let loading = false;
+  async function load() {
+    if (loading) return;
+    loading = true;
+    status.textContent = "Loading replies…";
+    content.replaceChildren(status);
+    try {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error();
+      const { replies } = await response.json();
+      if (!replies.length) {
+        status.textContent = "No replies from other sites yet.";
+        return;
+      }
+      const list = element("ul", "web-reply-list");
+      for (const reply of replies) {
+        const item = element("li");
+        const link = element("a", "", reply.author);
+        link.href = reply.url;
+        link.rel = "ugc nofollow";
+        item.append(link);
+        if (reply.published) {
+          const date = element("time", "", dateFormat.format(new Date(reply.published)));
+          date.dateTime = reply.published;
+          item.append(date);
+        }
+        item.append(element("p", "", reply.text));
+        list.append(item);
+      }
+      content.replaceChildren(list);
+    } catch {
+      status.textContent = "Couldn’t load replies.";
+      content.append(button("Try again", "clip-action", load));
+    } finally {
+      loading = false;
+    }
+  }
+  section.addEventListener("toggle", () => { if (section.open) void load(); });
+  return section;
 }
 
 function renderFeed() {
@@ -402,6 +453,8 @@ async function focusVideo(id, { autoplay = false } = {}) {
   }
   const card = target();
   if (!card) return false;
+  const replies = card.querySelector(".web-replies");
+  if (autoplay && replies) replies.open = true;
   card.focus({ preventScroll: true });
   card.scrollIntoView({ block: "center" });
   if (autoplay) playLinkedVideo(card);
@@ -562,6 +615,7 @@ async function updateRooms(id = state.room.id, { home = false, videoId = null } 
   state.profile = session.profile;
   state.blueskyAvailable = session.accountAvailable;
   state.emailAvailable = session.emailAvailable;
+  state.webmentionsAvailable = session.webmentionsAvailable;
   state.accountAvailable = state.blueskyAvailable || state.emailAvailable;
   state.canCreateRoom = session.canCreateRoom;
   state.ownerSetupAvailable = session.ownerSetupAvailable;
@@ -1832,6 +1886,7 @@ async function readLink(hash = currentLink(), joinAfterSignIn = false) {
 const accountResult = new URLSearchParams(location.search).get("account");
 const pending = accountResult ? sessionStorage.getItem("holla-account-return") : null;
 const initialHash = pending ?? currentLink();
+$("shared-video-entry")?.remove();
 try {
   if (initialHash !== "new") {
     const savedRoom = new URLSearchParams(initialHash).has("video") ? null : localStorage.getItem("holla-room");

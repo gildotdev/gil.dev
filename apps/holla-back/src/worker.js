@@ -3,6 +3,7 @@ import { canonicalEmail, emailEnabled, emailIdentity, emailLinkLifetime, emailPr
 import { readPhoto, syncBlueskyProfile } from "./profiles.js";
 import { deliverVideoAlerts, emailAlertsAvailable, encryptAddress, pushEndpoint, vapidPublicKey } from "./notifications.js";
 import { videoEmbedPage, videoSharePage } from "./social.js";
+import { fetchWebmentionReplies, webmentionEndpoint } from "../../../libs/webmentions.mjs";
 export { RoomUpdates } from "./room-updates.js";
 
 const MAX_CLIP_BYTES = 25_000_000;
@@ -525,6 +526,7 @@ async function listRooms(env, profile, local, url) {
     publicRooms: directory.results,
     profile,
     local,
+    webmentionsAvailable: Boolean(webmentionEndpoint(env)),
     canCreateRoom: local || Boolean(profile && owner?.profile_id === profile.id),
     accountAvailable: accountsEnabled(env),
     emailAvailable: emailEnabled(env, url),
@@ -558,7 +560,7 @@ async function enforceRateLimit(limiter, key, message) {
 async function shareVideo(request, env, url) {
   const [, , room, clip, detail, ...extra] = url.pathname.split("/");
   if (!ID.test(room ?? "") || !ID.test(clip ?? "") || extra.length
-    || (detail !== undefined && detail !== "poster.jpg" && detail !== "embed")) {
+    || (detail !== undefined && !["poster.jpg", "embed", "replies"].includes(detail))) {
     throw new HttpError(404, "Video link not found.");
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -569,13 +571,26 @@ async function shareVideo(request, env, url) {
   if (detail === "poster.jpg") return showPoster(request, env.DB, room, clip, true);
   // Only a ready clip in a public room can contribute content to the share preview.
   const preview = await env.DB.prepare(`
-    SELECT r.name, c.caption, EXISTS (
+    SELECT r.name, c.caption, c.created_at, original.id AS reply_to_id,
+      COALESCE(p.custom_name, p.atproto_name, p.name) AS author, EXISTS (
       SELECT 1 FROM clip_posters p WHERE p.room_id = c.room_id AND p.clip_id = c.id
     ) AS has_poster
     FROM rooms r JOIN clips c ON c.room_id = r.id
+    JOIN profiles p ON p.id = c.author_id
+    LEFT JOIN clips original ON original.room_id = c.room_id AND original.id = c.reply_to_id AND original.state = 'ready'
     WHERE r.id = ? AND r.is_public = 1 AND c.id = ? AND c.state = 'ready'
   `).bind(room, clip).first();
   const canonical = new URL("/watch/" + room + "/" + clip, env.ACCOUNT_ORIGIN || url.origin);
+  const endpoint = webmentionEndpoint(env);
+  if (detail === "replies") {
+    if (!preview || !endpoint) throw new HttpError(404, "Web replies are unavailable for this video.");
+    if (request.method === "HEAD") return new Response(null, { headers: { "Cache-Control": "no-store" } });
+    try {
+      return json({ replies: await fetchWebmentionReplies(canonical.href) });
+    } catch {
+      throw new HttpError(502, "Couldn’t load replies. Try again.");
+    }
+  }
   if (detail === "embed") {
     if (!preview) throw new HttpError(404, "Video not found.");
     const profile = await profileFor(env.DB, request, url);
@@ -584,7 +599,7 @@ async function shareVideo(request, env, url) {
     const media = member ? "/api/rooms/" + room + "/clips/" + clip : "";
     return videoEmbedPage(request, canonical, media, Boolean(preview.has_poster));
   }
-  return videoSharePage(env.ASSETS, request, canonical, preview);
+  return videoSharePage(env.ASSETS, request, canonical, preview, endpoint);
 }
 
 const clipDetails = `
