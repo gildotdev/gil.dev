@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import avatarImage from "../assets/avatar-pink-tv-ghibli-small.png";
+import { hollaBackUrl } from "../lib/holla-back";
 ---
 
 <style>
@@ -102,6 +103,12 @@ import avatarImage from "../assets/avatar-pink-tv-ghibli-small.png";
           <img src="/img/tags.svg" alt="" />
         </span>
         <span class="footer-menu-label">Tags</span>
+      </a>
+    </li>
+    <li>
+      <a class="footer-menu-link" href={hollaBackUrl}>
+        <span class="footer-menu-icon" aria-hidden="true">▶</span>
+        <span class="footer-menu-label">Holla Back</span>
       </a>
     </li>
     <li>

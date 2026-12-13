@@ -1,0 +1,50 @@
+---
+import HollaBackPreview from "./HollaBackPreview.astro";
+import { hollaBackUrl } from "../lib/holla-back";
+---
+
+<section id="holla-back" aria-labelledby="holla-back-title">
+  <div>
+    <h2 id="holla-back-title">Holla Back</h2>
+    <p>Short videos and video replies.</p>
+    <a href={hollaBackUrl}>Visit the public channel →</a>
+  </div>
+  <HollaBackPreview server:defer />
+</section>
+
+<style>
+  #holla-back {
+    display: grid;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin: 0 0.5rem 1.25rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--highlight-med);
+    border-radius: 0.5rem;
+    background: var(--panel);
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  h2 {
+    margin: 0 0 0.15rem;
+    padding: 0;
+    color: var(--text);
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0 0 0.25rem;
+    padding: 0;
+  }
+
+  a {
+    color: var(--text) !important;
+  }
+
+  @media (min-width: 640px) {
+    #holla-back {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

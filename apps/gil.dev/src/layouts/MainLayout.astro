@@ -240,6 +240,7 @@ import "../styles/global.css";
     {
       isHome ? (
         <section id="home-content">
+          <slot name="home-feature" />
           <div id="posts-notes-row">
             <LatestPosts />
             <GardenNotes />

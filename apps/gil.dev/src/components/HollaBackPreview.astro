@@ -1,0 +1,91 @@
+---
+import { getLatestPublicVideo } from "../lib/holla-back";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+const video = await getLatestPublicVideo();
+---
+
+{video && (
+  <a class="preview" href={video.url}>
+    <span class:list={["preview-image", { "preview-image--placeholder": !video.poster }]} aria-hidden="true">
+      {video.poster && (
+        <img src={video.poster} alt="" loading="lazy" referrerpolicy="no-referrer" />
+      )}
+      <span class="play">▶</span>
+    </span>
+    <span class="preview-text">
+      <span class="preview-label">Watch latest video</span>
+      {video.caption && <span class="caption">{video.caption}</span>}
+    </span>
+  </a>
+)}
+
+<style>
+  .preview {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    color: var(--text) !important;
+    text-decoration: none !important;
+  }
+
+  .preview:hover .preview-label,
+  .preview:focus-visible .preview-label {
+    text-decoration: underline;
+  }
+
+  .preview-image {
+    display: grid;
+    place-items: center;
+    flex: none;
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.35rem;
+    background: var(--overlay);
+  }
+
+  .preview-image--placeholder {
+    width: 112px;
+    height: 64px;
+  }
+
+  .preview-image img {
+    width: auto;
+    height: auto;
+    max-width: 112px;
+    max-height: 112px;
+  }
+
+  .play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.55rem;
+  }
+
+  .preview-text {
+    min-width: 0;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .preview-label {
+    font-family: "Departure Mono", monospace;
+  }
+
+  .caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+</style>

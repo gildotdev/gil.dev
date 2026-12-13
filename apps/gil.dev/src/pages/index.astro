@@ -1,7 +1,7 @@
 ---
 export const prerender = false;
 
-import "../layouts/MainLayout.astro";
+import HollaBack from "../components/HollaBack.astro";
 import MainLayout from "../layouts/MainLayout.astro";
 import { setMicroblogPageCacheHeaders } from "../lib/cache";
 import "../styles/global.css";
@@ -13,4 +13,6 @@ setMicroblogPageCacheHeaders(Astro.response.headers);
   title="Home"
   description="Gil Creque’s notes on software, security, and the things he’s learning along the way."
   isHome="true"
-/>
+>
+  <HollaBack slot="home-feature" />
+</MainLayout>
