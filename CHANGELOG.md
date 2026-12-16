@@ -2,6 +2,15 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.8.0](https://github.com/gildotdev/gil.dev/compare/v0.7.0...v0.8.0) (2026-12-16)
+
+
+### Features
+
+* add Holla Back to the workspace ([b99baa9](https://github.com/gildotdev/gil.dev/commit/b99baa9f72068b764af85e635c6fa8b41977c9f4))
+* add Webmention replies to gil.dev and Holla Back ([a0a3b52](https://github.com/gildotdev/gil.dev/commit/a0a3b5256762942afe717db12cc02d0c3130e587))
+* feature Holla Back on the gil.dev homepage ([6b9b5cf](https://github.com/gildotdev/gil.dev/commit/6b9b5cf287ce3c6960c99f1b74c21ef0217ca23e))
+
 ## [0.7.0](https://github.com/gildotdev/gil.dev/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 
