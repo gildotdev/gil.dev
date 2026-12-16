@@ -1,12 +1,28 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "bootstrap-sha": "13f011e307023e77937f4e164139c4035a8e9b6f",
+  "separate-pull-requests": true,
   "packages": {
     ".": {
       "release-type": "node",
       "include-component-in-tag": false,
       "bump-minor-pre-major": false,
-      "bump-patch-for-minor-pre-major": false
+      "bump-patch-for-minor-pre-major": false,
+      "exclude-paths": [
+        "apps/gil-publisher"
+      ]
+    },
+    "apps/gil-publisher": {
+      "release-type": "node",
+      "component": "gil-publisher",
+      "include-component-in-tag": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "manifest.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   }
 }

@@ -116,13 +116,22 @@ See the [Cloudflare deployment guide](apps/gil.dev/DEPLOY.md).
 
 ## Versioning and releases
 
-[Release Please](https://github.com/googleapis/release-please-action) manages the repository version and root [`CHANGELOG.md`](CHANGELOG.md). Use Conventional Commits for commits merged into `main`, or for PR titles when squash merging:
+[Release Please](https://github.com/googleapis/release-please-action) versions the monorepo and Gil Publisher independently. After the workspace checks pass on `main`, it opens a separate release PR for each affected package.
+
+| Changes | Git tag after merging the release PR | Changelog |
+| --- | --- | --- |
+| Only files under `apps/gil-publisher/` | `gil-publisher-vX.Y.Z` | `apps/gil-publisher/CHANGELOG.md` |
+| Files outside that directory | `vX.Y.Z` | `CHANGELOG.md` |
+
+A commit touching both areas can trigger both releases. Keep plugin changes in their own commits when only the plugin should release. Release Please updates the plugin’s `package.json` and Obsidian `manifest.json` together. Leave both versions unchanged in feature and fix commits.
+
+Use Conventional Commits on `main` or in PR titles when squash merging.
 
 - `fix: correct RSS links` bumps the patch version.
 - `feat: add a topic index` bumps the minor version.
 - `feat!: change public URLs` or a `BREAKING CHANGE:` footer bumps the major version.
 - `docs:`, `chore:`, and other non-release changes alone do not trigger a release.
 
-After a successful workspace check on `main`, the workflow opens or updates a release PR containing the version bump and changelog. Merging that PR creates the `vX.Y.Z` tag and GitHub release. All workspace packages are private.
+Merging a release PR creates its Git tag and GitHub release. All workspace packages are private.
 
 In GitHub Settings → Actions → General, enable **Allow GitHub Actions to create and approve pull requests**. The workflow uses the built-in `GITHUB_TOKEN`; if branch protection requires checks on Release Please PRs, use a GitHub App token or suitable personal access token, or manually run the workflow on the release branch.
