@@ -2,6 +2,13 @@
 
 Release Please maintains this file from Conventional Commits when preparing a release.
 
+## [0.8.1](https://github.com/gildotdev/gil.dev/compare/v0.8.0...v0.8.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* normalize Gil Publisher topic IDs and restore the local AI note to both topics ([3fe597b](https://github.com/gildotdev/gil.dev/commit/3fe597ba7fb45193c1e465370bbe632587196c0a))
+
 ## [0.8.0](https://github.com/gildotdev/gil.dev/compare/v0.7.0...v0.8.0) (2026-12-16)
 
 
