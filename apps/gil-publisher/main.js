@@ -213,7 +213,8 @@ function normalizeFrontmatter(existing, fileName, ctime, mtime, sourcePath = fil
   const rawUpdated = typeof existing.updated === "string" && existing.updated || typeof existing.lastmod === "string" && existing.lastmod || null;
   const updated = rawUpdated ? ensureDateFormat(rawUpdated) : formatDate(mtime);
   const tags = normalizeStringList(existing.tags);
-  const topics = normalizeStringList(existing.topics);
+  const topicIds = normalizeStringList(existing.topics).map((topic) => (0, import_slugify.default)(topic, { lower: true, strict: true, trim: true })).filter(Boolean);
+  const topics = [...new Set(topicIds)];
   const source = typeof existing.source === "string" && existing.source.trim() ? existing.source.trim() : void 0;
   const isClipping = tags.some((tag) => tag.toLowerCase() === "clippings") || sourcePath.replace(/\\/g, "/").split("/").some((part) => part.toLowerCase() === "clippings");
   const status = normalizeStatus(

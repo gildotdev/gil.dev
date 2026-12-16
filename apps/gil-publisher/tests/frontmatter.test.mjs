@@ -97,6 +97,28 @@ test("publishes Obsidian status and topics as normalized note properties", () =>
   assert.deepEqual(normalized.topics, ["astro", "community"]);
 });
 
+test("publishes unique topic IDs in order without changing tags", () => {
+  const normalized = normalizeFrontmatter(
+    {
+      topics: [" AI ", "Dev  Tools", "ai", "dev-tools", "!!!", "Cyber Security"],
+      tags: ["AI", "dev/ai/local"],
+    },
+    "Video.md",
+    0,
+    0
+  );
+
+  assert.deepEqual(normalized.topics, ["ai", "dev-tools", "cyber-security"]);
+  assert.deepEqual(normalized.tags, ["AI", "dev/ai/local"]);
+  const parsed = parseFrontmatter(serializeFrontmatter(normalized));
+  assert.deepEqual(normalizeFrontmatter(parsed, "Video.md", 0, 0).topics, normalized.topics);
+});
+
+test("converts a single topic title to its Astro ID", () => {
+  const note = normalizeFrontmatter({ topics: "Digital Garden" }, "Note.md", 0, 0);
+  assert.deepEqual(note.topics, ["digital-garden"]);
+});
+
 test("adds garden defaults when status and topics are missing", () => {
   const normalized = normalizeFrontmatter({}, "New Idea.md", 0, 0);
   const serialized = serializeFrontmatter(normalized);

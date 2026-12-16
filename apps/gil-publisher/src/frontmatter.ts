@@ -114,7 +114,11 @@ export function normalizeFrontmatter(
   const updated = rawUpdated ? ensureDateFormat(rawUpdated) : formatDate(mtime);
 
   const tags = normalizeStringList(existing.tags);
-  const topics = normalizeStringList(existing.topics);
+  // Astro matches topics against the file IDs, e.g. "Dev Tools" → "dev-tools".
+  const topicIds = normalizeStringList(existing.topics)
+    .map((topic) => slugify(topic, { lower: true, strict: true, trim: true }))
+    .filter(Boolean);
+  const topics = [...new Set(topicIds)];
   const source =
     typeof existing.source === "string" && existing.source.trim()
       ? existing.source.trim()
