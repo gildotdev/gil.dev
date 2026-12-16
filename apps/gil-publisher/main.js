@@ -102,6 +102,10 @@ var DEFAULT_IGNORED_FOLDERS = [
   "codceraft-works"
 ];
 var DEFAULT_SETTINGS = {
+  destination: "local",
+  repository: "gildotdev/gil.dev",
+  branch: "main",
+  commitMessage: "docs: publish {title}",
   targetRepoPath: "",
   publishFolder: "",
   ignoredFolders: DEFAULT_IGNORED_FOLDERS,
@@ -116,14 +120,43 @@ var GilPublisherSettingTab = class extends import_obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian.Setting(containerEl).setName("Astro repo path").setDesc(
-      "Absolute path to the root of your Astro site repository (e.g. /Users/you/projects/gil.dev)"
-    ).addText(
-      (text) => text.setPlaceholder("/Users/you/projects/gil.dev").setValue(this.plugin.settings.targetRepoPath).onChange(async (value) => {
-        this.plugin.settings.targetRepoPath = value.trim();
+    const settings = this.plugin.settings;
+    new import_obsidian.Setting(containerEl).setName("Publishing destination").setDesc(
+      "Applies to publishing and sync. GitHub uses your GitHub CLI login (gh auth login)."
+    ).addDropdown(
+      (menu) => menu.addOption("local", "Local folder").addOption("github", "GitHub").setValue(settings.destination).onChange(async (value) => {
+        settings.destination = value === "github" ? "github" : "local";
         await this.plugin.saveSettings();
+        this.display();
       })
     );
+    if (settings.destination === "github") {
+      const fields = [
+        ["repository", "GitHub repository", "Owner/repository on github.com"],
+        ["branch", "Branch", "Pushing to main deploys gil.dev."],
+        [
+          "commitMessage",
+          "Commit message",
+          "Use {title} for the note title or batch size."
+        ]
+      ];
+      for (const [key, name, description] of fields) {
+        new import_obsidian.Setting(containerEl).setName(name).setDesc(description).addText(
+          (text) => text.setValue(settings[key]).onChange(async (value) => {
+            settings[key] = value.trim();
+            await this.plugin.saveSettings();
+          })
+        );
+      }
+    } else
+      new import_obsidian.Setting(containerEl).setName("Astro repo path").setDesc(
+        "Absolute path to the root of your Astro site repository (e.g. /Users/you/projects/gil.dev)"
+      ).addText(
+        (text) => text.setPlaceholder("/Users/you/projects/gil.dev").setValue(this.plugin.settings.targetRepoPath).onChange(async (value) => {
+          this.plugin.settings.targetRepoPath = value.trim();
+          await this.plugin.saveSettings();
+        })
+      );
     new import_obsidian.Setting(containerEl).setName("Publish folder").setDesc(
       "Only publish notes inside this vault folder (e.g. Published). Leave blank to publish all notes."
     ).addText(
@@ -156,7 +189,7 @@ var GilPublisherSettingTab = class extends import_obsidian.PluginSettingTab {
 };
 
 // src/publisher.ts
-var import_fs = __toESM(require("fs"));
+var import_fs2 = __toESM(require("fs"));
 var import_path3 = __toESM(require("path"));
 var import_slugify2 = __toESM(require_slugify());
 
@@ -630,13 +663,13 @@ function normalizeReferenceMarkdown(body, title, canonicalURL) {
       if (heading === "## Timestamps") sawTimestampHeading = true;
       return heading;
     }
-    const timestamp = trimmed.match(
+    const timestamp2 = trimmed.match(
       /^(\d{1,2}):(\d{2})(?:\s*[-–—]\s*|\s+)(.+)$/
     );
-    if (timestamp && videoId) {
-      const seconds = Number(timestamp[1]) * 60 + Number(timestamp[2]);
-      const label = timestamp[3].replace(/[?]\s*$/, "").trim();
-      const timestampLink = `- [${timestamp[1]}:${timestamp[2]}](https://www.youtube.com/watch?v=${videoId}&t=${seconds}s) \u2014 ${label}`;
+    if (timestamp2 && videoId) {
+      const seconds = Number(timestamp2[1]) * 60 + Number(timestamp2[2]);
+      const label = timestamp2[3].replace(/[?]\s*$/, "").trim();
+      const timestampLink = `- [${timestamp2[1]}:${timestamp2[2]}](https://www.youtube.com/watch?v=${videoId}&t=${seconds}s) \u2014 ${label}`;
       if (!sawTimestampHeading) {
         sawTimestampHeading = true;
         return `## Timestamps
@@ -763,6 +796,135 @@ function youtubeEmbed(videoId, title) {
   return `<iframe width="1024" height="576" src="https://www.youtube-nocookie.com/embed/${videoId}" title="${escapedTitle}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
 }
 
+// src/github.ts
+var import_child_process = require("child_process");
+var import_crypto = require("crypto");
+var import_fs = require("fs");
+function safePath(value) {
+  if (/[\\\x00-\x1f]/.test(value) || value.split("/").some((part) => !part.trim() || part.startsWith("."))) {
+    throw new Error("Invalid relative path: " + value);
+  }
+  return value;
+}
+function addFile(files, path5, content) {
+  safePath(path5);
+  const previous = files.get(path5);
+  if (previous && !previous.equals(content)) {
+    throw new Error("Different files have the same output path: " + path5);
+  }
+  files.set(path5, content);
+}
+function blobId(bytes) {
+  return (0, import_crypto.createHash)("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+}
+var ghApi = (endpoint, body) => new Promise((resolve, reject) => {
+  var _a, _b, _c;
+  const gh = (_a = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"].find(
+    (p) => (0, import_fs.existsSync)(p)
+  )) != null ? _a : "gh";
+  const args = ["api", "--hostname", "github.com", endpoint];
+  if (body) args.push("--input", "-");
+  const child = (0, import_child_process.execFile)(
+    gh,
+    args,
+    {
+      encoding: "utf8",
+      timeout: 12e4,
+      maxBuffer: 128 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_DEBUG: "" }
+    },
+    (err, stdout, stderr) => {
+      if (err) {
+        const code = String(err.code);
+        const hint = code === "ENOENT" ? "Install GitHub CLI (gh)." : /expectedHeadOid|expected .* to point|head.*changed|not the head/i.test(
+          stderr + stdout
+        ) ? "The branch changed. Review GitHub before retrying." : /401|auth login|not logged/i.test(stderr) ? "Run gh auth login for github.com." : /403|404|permission/i.test(stderr) ? "Check the repository, branch and GitHub CLI permissions." : "Check gh auth status and connectivity. Verify the branch before retrying.";
+        reject(new Error("GitHub request failed. " + hint));
+        return;
+      }
+      try {
+        resolve(JSON.parse(stdout));
+      } catch (e) {
+        reject(new Error("GitHub CLI returned an invalid response."));
+      }
+    }
+  );
+  (_b = child.stdin) == null ? void 0 : _b.on("error", (err) => {
+    if (err.code !== "EPIPE") reject(err);
+  });
+  (_c = child.stdin) == null ? void 0 : _c.end(body ? JSON.stringify(body) : void 0);
+});
+var mutation = "mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid url}}}";
+async function openGitHub(target, api = ghApi) {
+  const { repository, branch } = target;
+  if (!/^[\w-]+\/[\w.-]+$/.test(repository) || !/^[\w./-]+$/.test(branch)) {
+    throw new Error("Check the GitHub repository and branch in settings.");
+  }
+  safePath(repository);
+  safePath(branch);
+  const repo = "repos/" + repository;
+  const ref = await api(repo + "/git/ref/heads/" + branch);
+  const head = ref.object.sha;
+  const tree = await api(repo + "/git/trees/" + head + "?recursive=1");
+  if (tree.truncated || !Array.isArray(tree.tree))
+    throw new Error("Incomplete GitHub tree. Stopping.");
+  const entries = new Map(tree.tree.map((e) => [e.path, e]));
+  function changes(files) {
+    const changed = /* @__PURE__ */ new Map();
+    for (const [path5, bytes] of files) {
+      const old = entries.get(safePath(path5));
+      if (old && old.mode !== "100644")
+        throw new Error("Cannot replace special file: " + path5);
+      if ((old == null ? void 0 : old.sha) !== blobId(bytes)) changed.set(path5, bytes);
+    }
+    return changed;
+  }
+  return {
+    head,
+    changes,
+    list(folder) {
+      const prefix = safePath(folder) + "/";
+      return tree.tree.filter((e) => e.mode === "100644" && e.path.startsWith(prefix)).map((e) => safePath(e.path.slice(prefix.length)));
+    },
+    async read(path5) {
+      const entry = entries.get(safePath(path5));
+      if ((entry == null ? void 0 : entry.mode) !== "100644") return void 0;
+      const blob = await api(repo + "/git/blobs/" + entry.sha);
+      if (blob.encoding !== "base64")
+        throw new Error("Unsupported file encoding: " + path5);
+      const bytes = Buffer.from(blob.content, "base64");
+      if (blobId(bytes) !== entry.sha)
+        throw new Error("Incomplete download: " + path5);
+      return bytes;
+    },
+    async commit(files, headline) {
+      var _a, _b;
+      const changed = changes(files);
+      if (!changed.size) return;
+      const input = {
+        branch: { repositoryNameWithOwner: repository, branchName: branch },
+        expectedHeadOid: head,
+        message: { headline: headline.replace(/[\r\n]+/g, " ").trim() },
+        fileChanges: {
+          additions: Array.from(changed, ([path5, bytes]) => ({
+            path: path5,
+            contents: bytes.toString("base64")
+          }))
+        }
+      };
+      const response = await api("graphql", {
+        query: mutation,
+        variables: { input }
+      });
+      const commit = (_b = (_a = response.data) == null ? void 0 : _a.createCommitOnBranch) == null ? void 0 : _b.commit;
+      if (!(commit == null ? void 0 : commit.oid))
+        throw new Error("Commit unconfirmed. Check GitHub before retrying.");
+      return commit;
+    }
+  };
+}
+
 // src/publisher.ts
 function buildSlugMap(app, ignoredFolders) {
   const map = /* @__PURE__ */ new Map();
@@ -784,62 +946,38 @@ function buildSlugMap(app, ignoredFolders) {
   }
   return map;
 }
-async function publishAll(app, settings, onProgress) {
-  const result = { published: [], skipped: [], errors: [] };
-  if (!settings.targetRepoPath) {
-    result.errors.push({ file: "", error: "Target repo path is not configured." });
-    return result;
-  }
+async function preparePublication(app, settings, current) {
   const slugMap = buildSlugMap(app, settings.ignoredFolders);
-  const files = app.vault.getMarkdownFiles();
-  const roots = files.filter(
-    (file) => !isIgnoredVaultPath(file.path, settings.ignoredFolders) && isInPublishFolder(file.path, settings.publishFolder)
+  const roots = (current ? [current] : app.vault.getMarkdownFiles()).filter(
+    (file) => !isIgnoredVaultPath(file.path, settings.ignoredFolders) && (current || isInPublishFolder(file.path, settings.publishFolder))
   );
   const publication = await buildPublicationSet(app, roots, slugMap);
+  const files = /* @__PURE__ */ new Map();
+  const notes = /* @__PURE__ */ new Map();
   for (const file of publication.files) {
-    try {
-      onProgress == null ? void 0 : onProgress(`Publishing ${file.path}\u2026`);
-      await publishFile(app, file, settings, slugMap, publication.paths);
-      result.published.push(file.path);
-    } catch (err) {
-      result.errors.push({ file: file.path, error: String(err) });
-    }
+    const note = await renderFile(
+      app,
+      file,
+      settings,
+      slugMap,
+      files,
+      publication.paths
+    );
+    if (notes.has(note.path))
+      throw new Error("Duplicate note filename: " + note.path);
+    notes.set(note.path, note);
   }
-  for (const file of files) {
-    if (!publication.paths.has(file.path)) result.skipped.push(file.path);
-  }
-  return result;
+  return { files, notes };
 }
-async function publishFileWithRelated(app, file, settings, onProgress) {
-  const result = { published: [], skipped: [], errors: [] };
-  if (!settings.targetRepoPath) {
-    result.errors.push({ file: "", error: "Target repo path is not configured." });
-    return result;
+function writeLocal(root, files) {
+  if (!root) throw new Error("Set the Astro repo path first.");
+  for (const [name, bytes] of files) {
+    const dest = import_path3.default.join(root, safePath(name));
+    import_fs2.default.mkdirSync(import_path3.default.dirname(dest), { recursive: true });
+    import_fs2.default.writeFileSync(dest, bytes);
   }
-  if (isIgnoredVaultPath(file.path, settings.ignoredFolders)) {
-    result.skipped.push(file.path);
-    return result;
-  }
-  const slugMap = buildSlugMap(app, settings.ignoredFolders);
-  const publication = await buildPublicationSet(app, [file], slugMap);
-  for (const relatedFile of publication.files) {
-    try {
-      onProgress == null ? void 0 : onProgress(`Publishing ${relatedFile.path}\u2026`);
-      await publishFile(
-        app,
-        relatedFile,
-        settings,
-        slugMap,
-        publication.paths
-      );
-      result.published.push(relatedFile.path);
-    } catch (err) {
-      result.errors.push({ file: relatedFile.path, error: String(err) });
-    }
-  }
-  return result;
 }
-async function publishFile(app, file, settings, slugMap, publishedPaths) {
+async function renderFile(app, file, settings, slugMap, files, publishedPaths) {
   var _a, _b;
   const raw = await app.vault.read(file);
   const stat = await app.vault.adapter.stat(file.path);
@@ -877,20 +1015,27 @@ async function publishFile(app, file, settings, slugMap, publishedPaths) {
     normalizedFm,
     bodyWithYoutubeEmbeds
   );
-  const assetsDir = import_path3.default.join(settings.targetRepoPath, settings.imageTargetSubpath);
-  await ensureDir(assetsDir);
-  const copiedAttachments = /* @__PURE__ */ new Set();
   for (const attachment of referencedAttachments) {
-    if (copiedAttachments.has(attachment.destName)) continue;
-    await copyAttachment(app, attachment, assetsDir, file.path);
-    copiedAttachments.add(attachment.destName);
+    const data = await readAttachment(
+      app,
+      attachment,
+      file.path,
+      settings.ignoredFolders
+    );
+    addFile(
+      files,
+      settings.imageTargetSubpath + "/" + attachment.destName,
+      data
+    );
   }
-  const notesDir = import_path3.default.join(settings.targetRepoPath, settings.notesTargetSubpath);
-  await ensureDir(notesDir);
-  const outputName = slugifyFilename(file.name);
-  const outputPath = import_path3.default.join(notesDir, outputName);
+  const outputPath = settings.notesTargetSubpath + "/" + slugifyFilename(file.name);
   const outputContent = serializeFrontmatter(normalizedReference.frontmatter) + "\n\n" + normalizedReference.body;
-  import_fs.default.writeFileSync(outputPath, outputContent, "utf-8");
+  addFile(files, outputPath, Buffer.from(outputContent));
+  return {
+    path: outputPath,
+    title: normalizedFm.title,
+    slug: normalizedFm.slug
+  };
 }
 function isInPublishFolder(filePath, publishFolder) {
   if (!publishFolder) return true;
@@ -913,19 +1058,23 @@ function frontmatterTitle(app, file) {
   const fm = (_a = cache == null ? void 0 : cache.frontmatter) != null ? _a : {};
   return typeof fm.title === "string" ? fm.title : null;
 }
-async function copyAttachment(app, attachment, destDir, sourcePath) {
-  const { vaultPath, destName } = attachment;
+async function readAttachment(app, attachment, sourcePath, ignoredFolders) {
+  const { vaultPath } = attachment;
   const vaultFiles = app.vault.getFiles();
-  const resolved = app.metadataCache.getFirstLinkpathDest(vaultPath, sourcePath);
+  const resolved = app.metadataCache.getFirstLinkpathDest(
+    vaultPath,
+    sourcePath
+  );
   const match = resolved != null ? resolved : vaultFiles.find(
     (candidate) => candidate.path === vaultPath || candidate.name === import_path3.default.basename(vaultPath) || isImageFile(candidate.name) && candidate.name === vaultPath
   );
   if (!match) {
     throw new Error(`Referenced attachment not found: ${vaultPath}`);
   }
-  const data = await app.vault.readBinary(match);
-  const destPath = import_path3.default.join(destDir, destName);
-  import_fs.default.writeFileSync(destPath, Buffer.from(data));
+  if (isIgnoredVaultPath(match.path, ignoredFolders)) {
+    throw new Error("Attachment is in an ignored folder: " + match.path);
+  }
+  return Buffer.from(await app.vault.readBinary(match));
 }
 async function buildPublicationSet(app, roots, slugMap) {
   const markdownByPath = new Map(
@@ -953,19 +1102,17 @@ function slugifyFilename(filename) {
   const slugged = (0, import_slugify2.default)(stem, { lower: true, strict: true, trim: true });
   return slugged + ext;
 }
-function ensureDir(dir) {
-  if (!import_fs.default.existsSync(dir)) {
-    import_fs.default.mkdirSync(dir, { recursive: true });
-  }
-}
 function buildImageRelativePath(settings) {
-  return import_path3.default.relative(settings.notesTargetSubpath, settings.imageTargetSubpath);
+  return import_path3.default.posix.relative(
+    settings.notesTargetSubpath,
+    settings.imageTargetSubpath
+  );
 }
 
 // src/syncer.ts
-var import_fs2 = __toESM(require("fs"));
+var import_fs3 = __toESM(require("fs"));
 var import_path4 = __toESM(require("path"));
-async function syncFromRepo(app, settings, onProgress) {
+async function syncFromRepo(app, settings, onProgress, connect = openGitHub) {
   const result = {
     synced: [],
     skipped: [],
@@ -973,38 +1120,46 @@ async function syncFromRepo(app, settings, onProgress) {
     imagesSynced: 0,
     imagesSkipped: 0
   };
-  if (!settings.targetRepoPath) {
-    result.errors.push({ file: "", error: "Target repo path is not configured." });
-    return result;
-  }
-  const notesDir = import_path4.default.join(settings.targetRepoPath, settings.notesTargetSubpath);
-  let repoFiles;
-  try {
-    repoFiles = walkMarkdownFiles(notesDir);
-  } catch (e) {
-    result.errors.push({ file: notesDir, error: "Notes directory not found in repo." });
-    return result;
-  }
+  const remote = settings.destination === "github" ? await connect(settings) : void 0;
+  if (!remote && !settings.targetRepoPath)
+    throw new Error("Set the Astro repo path first.");
+  const notesDir = import_path4.default.join(
+    settings.targetRepoPath,
+    settings.notesTargetSubpath
+  );
+  const repoFiles = remote ? remote.list(settings.notesTargetSubpath).filter((name) => /\.mdx?$/i.test(name)).map((rel) => ({ abs: settings.notesTargetSubpath + "/" + rel, rel })) : walkMarkdownFiles(notesDir);
+  if (remote && !repoFiles.length)
+    throw new Error("No Markdown files found in the GitHub notes folder.");
+  if (settings.publishFolder) safePath(settings.publishFolder);
   await ensureVaultFolder(app, settings.publishFolder);
   const attachmentFolder = resolveAttachmentFolder(app);
   let attachmentFolderEnsured = false;
   for (const { abs: repoFilePath, rel: relPath } of repoFiles) {
     const vaultRelPath = settings.publishFolder ? `${settings.publishFolder}/${relPath.split(import_path4.default.sep).join("/")}` : relPath.split(import_path4.default.sep).join("/");
+    if (isIgnoredVaultPath(vaultRelPath, settings.ignoredFolders)) {
+      result.skipped.push(relPath);
+      continue;
+    }
     let repoContent;
     try {
-      repoContent = import_fs2.default.readFileSync(repoFilePath, "utf-8");
+      const bytes = remote ? await remote.read(repoFilePath) : import_fs3.default.readFileSync(repoFilePath);
+      if (!bytes) throw new Error("Missing note: " + relPath);
+      repoContent = bytes.toString("utf8");
     } catch (err) {
       result.errors.push({ file: relPath, error: String(err) });
       continue;
     }
     const repoFm = parseFrontmatter(repoContent);
-    const repoLastmod = typeof repoFm.lastmod === "string" ? repoFm.lastmod : void 0;
+    const repoLastmod = timestamp(repoFm);
     const vaultFile = app.vault.getAbstractFileByPath(vaultRelPath);
+    let original;
     if (vaultFile) {
       const vaultContent2 = await app.vault.read(vaultFile);
+      original = vaultContent2;
       const vaultFm = parseFrontmatter(vaultContent2);
-      const vaultLastmod = typeof vaultFm.lastmod === "string" ? vaultFm.lastmod : void 0;
-      if (!shouldOverwrite(repoLastmod, vaultLastmod)) {
+      const vaultLastmod = timestamp(vaultFm);
+      const hasLocalEdits = remote && (!vaultLastmod || !repoLastmod || Date.parse(repoLastmod) <= vaultFile.stat.mtime);
+      if (hasLocalEdits || !shouldOverwrite(repoLastmod, vaultLastmod)) {
         onProgress == null ? void 0 : onProgress(`Skipping ${relPath} (vault is same or newer)`);
         result.skipped.push(relPath);
         continue;
@@ -1022,7 +1177,7 @@ async function syncFromRepo(app, settings, onProgress) {
           settings.imageTargetSubpath,
           imageName
         );
-        if (!import_fs2.default.existsSync(repoImgPath)) {
+        if (!remote && !import_fs3.default.existsSync(repoImgPath)) {
           result.imagesSkipped++;
           continue;
         }
@@ -1032,8 +1187,15 @@ async function syncFromRepo(app, settings, onProgress) {
           continue;
         }
         try {
-          const imgBuffer = import_fs2.default.readFileSync(repoImgPath);
-          await app.vault.adapter.writeBinary(attachmentPath, imgBuffer.buffer);
+          const imgBuffer = remote ? await remote.read(settings.imageTargetSubpath + "/" + imageName) : import_fs3.default.readFileSync(repoImgPath);
+          if (!imgBuffer) {
+            result.imagesSkipped++;
+            continue;
+          }
+          await app.vault.createBinary(
+            attachmentPath,
+            Uint8Array.from(imgBuffer).buffer
+          );
           result.imagesSynced++;
         } catch (err) {
           result.errors.push({ file: imageName, error: String(err) });
@@ -1045,7 +1207,11 @@ async function syncFromRepo(app, settings, onProgress) {
     await ensureVaultFolder(app, parentFolder);
     try {
       if (vaultFile) {
-        await app.vault.modify(vaultFile, vaultContent);
+        await app.vault.process(vaultFile, (current) => {
+          if (current !== original)
+            throw new Error("Vault file changed during sync.");
+          return vaultContent;
+        });
       } else {
         await app.vault.create(vaultRelPath, vaultContent);
       }
@@ -1059,7 +1225,7 @@ async function syncFromRepo(app, settings, onProgress) {
 }
 function walkMarkdownFiles(dir, base = dir) {
   const results = [];
-  for (const entry of import_fs2.default.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of import_fs3.default.readdirSync(dir, { withFileTypes: true })) {
     const abs = import_path4.default.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...walkMarkdownFiles(abs, base));
@@ -1072,11 +1238,16 @@ function walkMarkdownFiles(dir, base = dir) {
 function rewriteImageLinks(content) {
   return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, _alt, src) => {
     const name = import_path4.default.basename(src);
-    if (isImageFile(name)) {
+    if (!/^(?:[a-z]+:|\/\/)/i.test(src) && isImageFile(name)) {
       return `![[${name}]]`;
     }
     return match;
   });
+}
+function timestamp(fm) {
+  var _a;
+  const value = (_a = fm.updated) != null ? _a : fm.lastmod;
+  return typeof value === "string" ? value : void 0;
 }
 function shouldOverwrite(repoLastmod, vaultLastmod) {
   if (!repoLastmod) return false;
@@ -1097,6 +1268,7 @@ function extractImageNames(content) {
   const seen = /* @__PURE__ */ new Set();
   let match;
   while ((match = IMAGE_LINK_REGEX.exec(content)) !== null) {
+    if (/^(?:[a-z]+:|\/\/)/i.test(match[1])) continue;
     const name = import_path4.default.basename(match[1]);
     if (isImageFile(name) && !seen.has(name)) {
       seen.add(name);
@@ -1117,133 +1289,144 @@ async function ensureVaultFolder(app, folderPath) {
 }
 
 // src/main.ts
+function review(app, title, detail, paths, action) {
+  return new Promise((resolve) => {
+    const modal = new import_obsidian2.Modal(app);
+    modal.titleEl.setText(title);
+    modal.contentEl.createEl("p", { text: detail });
+    const list = modal.contentEl.createEl("ul");
+    list.style.maxHeight = "35vh";
+    list.style.overflow = "auto";
+    for (const path5 of paths) list.createEl("li", { text: path5 });
+    new import_obsidian2.Setting(modal.contentEl).addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close())).addButton(
+      (b) => b.setCta().setButtonText(action).onClick(() => {
+        resolve(true);
+        modal.close();
+      })
+    );
+    modal.onClose = () => resolve(false);
+    modal.open();
+  });
+}
 var GilPublisherPlugin = class extends import_obsidian2.Plugin {
+  constructor() {
+    super(...arguments);
+    this.busy = false;
+  }
   async onload() {
     await this.loadSettings();
     this.addSettingTab(new GilPublisherSettingTab(this.app, this));
     this.addCommand({
       id: "publish-all-notes",
       name: "Publish all notes to site",
-      callback: async () => {
-        if (!this.settings.targetRepoPath) {
-          new import_obsidian2.Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5e3
-          );
-          return;
-        }
-        new import_obsidian2.Notice("Gil Publisher: Starting full publish\u2026");
-        const result = await publishAll(this.app, this.settings, (msg) => {
-          console.log("[GilPublisher]", msg);
-        });
-        const summary = `Published ${result.published.length} notes` + (result.skipped.length ? `, skipped ${result.skipped.length}` : "") + (result.errors.length ? `, ${result.errors.length} error(s)` : "") + ".";
-        new import_obsidian2.Notice(`Gil Publisher: ${summary}`, 8e3);
-        if (result.errors.length) {
-          console.error("[GilPublisher] Errors:", result.errors);
-        }
-      }
+      callback: () => this.run((settings) => this.publish(settings))
     });
+    const publishCurrent = () => {
+      const file = this.app.workspace.getActiveFile();
+      if ((file == null ? void 0 : file.extension) !== "md") {
+        new import_obsidian2.Notice("Open a Markdown note first.");
+        return;
+      }
+      return this.run((settings) => this.publish(settings, file));
+    };
     this.addCommand({
       id: "publish-current-note",
       name: "Publish current note to site",
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== "md") return false;
-        if (checking) return true;
-        if (!this.settings.targetRepoPath) {
-          new import_obsidian2.Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5e3
-          );
-          return;
-        }
-        publishFileWithRelated(this.app, file, this.settings).then((result) => {
-          if (result.errors.length) {
-            new import_obsidian2.Notice(
-              `Gil Publisher: Published ${result.published.length} note(s) with ${result.errors.length} error(s).`,
-              8e3
-            );
-            console.error("[GilPublisher] Errors:", result.errors);
-            return;
-          }
-          if (result.published.length === 0 && result.skipped.length > 0) {
-            new import_obsidian2.Notice(
-              `Gil Publisher: Skipped "${file.basename}" because it is in an ignored folder.`
-            );
-            return;
-          }
-          const relatedCount = Math.max(0, result.published.length - 1);
-          const relatedSummary = relatedCount ? ` and ${relatedCount} related note(s)` : "";
-          new import_obsidian2.Notice(
-            `Gil Publisher: Published "${file.basename}"${relatedSummary}.`
-          );
-        }).catch((err) => {
-          new import_obsidian2.Notice(`Gil Publisher: Error publishing "${file.basename}": ${String(err)}`, 8e3);
-          console.error("[GilPublisher]", err);
-        });
-      }
+      callback: publishCurrent
     });
+    this.addRibbonIcon("upload", "Publish current note", publishCurrent);
     this.addCommand({
       id: "sync-from-repo",
-      name: "Sync notes from Astro repo",
-      callback: async () => {
-        if (!this.settings.targetRepoPath) {
-          new import_obsidian2.Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5e3
-          );
+      name: "Sync notes from repository",
+      callback: () => this.run(async (settings) => {
+        if (settings.destination === "github" && !await review(
+          this.app,
+          "Sync from " + settings.repository + " \xB7 " + settings.branch,
+          "Import notes into " + (settings.publishFolder || "the vault root") + " and download missing images. Existing notes with older timestamps may be updated.",
+          [],
+          "Sync to vault"
+        ))
           return;
-        }
-        new import_obsidian2.Notice("Gil Publisher: Syncing from repo\u2026");
-        const result = await syncFromRepo(this.app, this.settings, (msg) => {
-          console.log("[GilPublisher]", msg);
-        });
-        const summary = `Synced ${result.synced.length} note(s)` + (result.skipped.length ? `, skipped ${result.skipped.length}` : "") + (result.errors.length ? `, ${result.errors.length} error(s)` : "") + (result.imagesSynced ? `, ${result.imagesSynced} image(s)` : "") + ".";
-        new import_obsidian2.Notice(`Gil Publisher: ${summary}`, 8e3);
-        if (result.errors.length) {
-          console.error("[GilPublisher] Sync errors:", result.errors);
-        }
-      }
-    });
-    this.addRibbonIcon("upload", "Publish current note", async () => {
-      const file = this.app.workspace.getActiveFile();
-      if (!file || file.extension !== "md") {
-        new import_obsidian2.Notice("Gil Publisher: Open a markdown note first.");
-        return;
-      }
-      if (!this.settings.targetRepoPath) {
+        new import_obsidian2.Notice("Gil Publisher: Syncing notes\u2026");
+        const result = await syncFromRepo(this.app, settings);
         new import_obsidian2.Notice(
-          "Gil Publisher: Set the Astro repo path in plugin settings first.",
-          5e3
+          "Synced " + result.synced.length + " notes and " + result.imagesSynced + " images. Skipped " + result.skipped.length + " notes. Errors: " + result.errors.length + (result.errors.length ? "\n" + result.errors[0].error : ""),
+          9e3
         );
-        return;
-      }
-      try {
-        const result = await publishFileWithRelated(this.app, file, this.settings);
-        if (result.errors.length) {
-          new import_obsidian2.Notice(
-            `Gil Publisher: Published ${result.published.length} note(s) with ${result.errors.length} error(s).`,
-            8e3
-          );
-          console.error("[GilPublisher] Errors:", result.errors);
-          return;
-        }
-        if (result.published.length === 0 && result.skipped.length > 0) {
-          new import_obsidian2.Notice(
-            `Gil Publisher: Skipped "${file.basename}" because it is in an ignored folder.`
-          );
-          return;
-        }
-        const relatedCount = Math.max(0, result.published.length - 1);
-        const relatedSummary = relatedCount ? ` and ${relatedCount} related note(s)` : "";
-        new import_obsidian2.Notice(`Gil Publisher: Published "${file.basename}"${relatedSummary}.`);
-      } catch (err) {
-        new import_obsidian2.Notice(`Gil Publisher: Error \u2014 ${String(err)}`, 8e3);
-        console.error("[GilPublisher]", err);
-      }
+      })
     });
   }
-  onunload() {
+  async run(operation) {
+    if (this.busy) {
+      new import_obsidian2.Notice("Gil Publisher is already working.");
+      return;
+    }
+    this.busy = true;
+    try {
+      await operation({ ...this.settings });
+    } catch (err) {
+      new import_obsidian2.Notice("Gil Publisher: " + String(err), 1e4);
+    } finally {
+      this.busy = false;
+    }
+  }
+  async publish(settings, current) {
+    new import_obsidian2.Notice("Gil Publisher: Preparing notes and attachments\u2026");
+    const { files, notes } = await preparePublication(
+      this.app,
+      settings,
+      current
+    );
+    if (!notes.size) {
+      new import_obsidian2.Notice(
+        "No eligible notes. Check your publish folder and ignored folders."
+      );
+      return;
+    }
+    if (settings.destination === "local") {
+      writeLocal(settings.targetRepoPath, files);
+      new import_obsidian2.Notice("Exported " + notes.size + " notes to the local folder.");
+      return;
+    }
+    const github = await openGitHub(settings);
+    const changed = github.changes(files);
+    if (!changed.size) {
+      new import_obsidian2.Notice("Already up to date on GitHub.");
+      return;
+    }
+    const first = notes.values().next().value;
+    const title = current ? first.title : notes.size + " notes";
+    const headline = (settings.commitMessage || DEFAULT_SETTINGS.commitMessage).split("{title}").join(title);
+    const target = settings.repository + " \xB7 " + settings.branch;
+    if (!await review(
+      this.app,
+      "Publish to " + target + "?",
+      headline + "\n\nReview all " + changed.size + " changed files, including linked notes and attachments. Existing files at these paths will be replaced.",
+      [...changed.keys()],
+      "Commit to GitHub"
+    ))
+      return;
+    const commit = await github.commit(changed, headline);
+    if (!commit) return;
+    const message = document.createDocumentFragment();
+    message.append("Committed " + changed.size + " files to " + target + ". ");
+    const link = (text, href) => {
+      const a = document.createElement("a");
+      a.textContent = text;
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      message.append(a);
+    };
+    link(commit.oid.slice(0, 7), commit.url);
+    if (settings.repository === "gildotdev/gil.dev" && settings.branch === "main") {
+      message.append(" \xB7 Cloudflare deployment pending. ");
+      link(
+        current ? "Note URL" : "Notes",
+        "https://gil.dev/" + (current ? encodeURIComponent(first.slug) : "notes") + "/"
+      );
+    }
+    new import_obsidian2.Notice(message, 15e3);
   }
   async loadSettings() {
     var _a;

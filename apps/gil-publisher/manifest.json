@@ -3,7 +3,7 @@
   "name": "Gil Publisher",
   "version": "1.2.2",
   "minAppVersion": "1.4.0",
-  "description": "Publish notes from this vault to the gil.dev Astro site.",
+  "description": "Publish notes and attachments to GitHub or a local Astro folder.",
   "author": "Gil Creque",
   "authorUrl": "https://gil.dev",
   "isDesktopOnly": true

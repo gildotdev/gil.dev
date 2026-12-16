@@ -1,182 +1,192 @@
-import { Notice, Plugin } from "obsidian";
+import { Modal, Notice, Plugin, Setting, type App, type TFile } from "obsidian";
 import {
   DEFAULT_SETTINGS,
   DEFAULT_IGNORED_FOLDERS,
   GilPublisherSettingTab,
   type PluginSettings,
 } from "./settings";
-import { publishAll, publishFileWithRelated } from "./publisher";
+import { preparePublication, writeLocal } from "./publisher";
 import { syncFromRepo } from "./syncer";
+import { openGitHub } from "./github";
+
+function review(
+  app: App,
+  title: string,
+  detail: string,
+  paths: string[],
+  action: string,
+) {
+  return new Promise<boolean>((resolve) => {
+    const modal = new Modal(app);
+    modal.titleEl.setText(title);
+    modal.contentEl.createEl("p", { text: detail });
+    const list = modal.contentEl.createEl("ul");
+    list.style.maxHeight = "35vh";
+    list.style.overflow = "auto";
+    for (const path of paths) list.createEl("li", { text: path });
+    new Setting(modal.contentEl)
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
+      .addButton((b) =>
+        b
+          .setCta()
+          .setButtonText(action)
+          .onClick(() => {
+            resolve(true);
+            modal.close();
+          }),
+      );
+    modal.onClose = () => resolve(false);
+    modal.open();
+  });
+}
 
 export default class GilPublisherPlugin extends Plugin {
   settings!: PluginSettings;
+  private busy = false;
 
   async onload() {
     await this.loadSettings();
     this.addSettingTab(new GilPublisherSettingTab(this.app, this));
-
-    // Command: publish all notes
     this.addCommand({
       id: "publish-all-notes",
       name: "Publish all notes to site",
-      callback: async () => {
-        if (!this.settings.targetRepoPath) {
-          new Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5000
-          );
-          return;
-        }
-
-        new Notice("Gil Publisher: Starting full publish…");
-        const result = await publishAll(this.app, this.settings, (msg) => {
-          console.log("[GilPublisher]", msg);
-        });
-
-        const summary =
-          `Published ${result.published.length} notes` +
-          (result.skipped.length ? `, skipped ${result.skipped.length}` : "") +
-          (result.errors.length ? `, ${result.errors.length} error(s)` : "") +
-          ".";
-
-        new Notice(`Gil Publisher: ${summary}`, 8000);
-
-        if (result.errors.length) {
-          console.error("[GilPublisher] Errors:", result.errors);
-        }
-      },
+      callback: () => this.run((settings) => this.publish(settings)),
     });
-
-    // Command: publish current note
+    const publishCurrent = () => {
+      const file = this.app.workspace.getActiveFile();
+      if (file?.extension !== "md") {
+        new Notice("Open a Markdown note first.");
+        return;
+      }
+      return this.run((settings) => this.publish(settings, file));
+    };
     this.addCommand({
       id: "publish-current-note",
       name: "Publish current note to site",
-      checkCallback: (checking: boolean) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== "md") return false;
-        if (checking) return true;
-
-        if (!this.settings.targetRepoPath) {
-          new Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5000
-          );
-          return;
-        }
-
-        publishFileWithRelated(this.app, file, this.settings)
-          .then((result) => {
-            if (result.errors.length) {
-              new Notice(
-                `Gil Publisher: Published ${result.published.length} note(s) with ${result.errors.length} error(s).`,
-                8000
-              );
-              console.error("[GilPublisher] Errors:", result.errors);
-              return;
-            }
-
-            if (result.published.length === 0 && result.skipped.length > 0) {
-              new Notice(
-                `Gil Publisher: Skipped "${file.basename}" because it is in an ignored folder.`
-              );
-              return;
-            }
-
-            const relatedCount = Math.max(0, result.published.length - 1);
-            const relatedSummary = relatedCount
-              ? ` and ${relatedCount} related note(s)`
-              : "";
-            new Notice(
-              `Gil Publisher: Published "${file.basename}"${relatedSummary}.`
-            );
-          })
-          .catch((err: unknown) => {
-            new Notice(`Gil Publisher: Error publishing "${file.basename}": ${String(err)}`, 8000);
-            console.error("[GilPublisher]", err);
-          });
-      },
+      callback: publishCurrent,
     });
-
-    // Command: sync notes from repo back to vault
+    this.addRibbonIcon("upload", "Publish current note", publishCurrent);
     this.addCommand({
       id: "sync-from-repo",
-      name: "Sync notes from Astro repo",
-      callback: async () => {
-        if (!this.settings.targetRepoPath) {
+      name: "Sync notes from repository",
+      callback: () =>
+        this.run(async (settings) => {
+          if (
+            settings.destination === "github" &&
+            !(await review(
+              this.app,
+              "Sync from " + settings.repository + " · " + settings.branch,
+              "Import notes into " +
+                (settings.publishFolder || "the vault root") +
+                " and download missing images. Existing notes with older timestamps may be updated.",
+              [],
+              "Sync to vault",
+            ))
+          )
+            return;
+          new Notice("Gil Publisher: Syncing notes…");
+          const result = await syncFromRepo(this.app, settings);
           new Notice(
-            "Gil Publisher: Set the Astro repo path in plugin settings first.",
-            5000
+            "Synced " +
+              result.synced.length +
+              " notes and " +
+              result.imagesSynced +
+              " images. Skipped " +
+              result.skipped.length +
+              " notes. Errors: " +
+              result.errors.length +
+              (result.errors.length ? "\n" + result.errors[0].error : ""),
+            9000,
           );
-          return;
-        }
-
-        new Notice("Gil Publisher: Syncing from repo…");
-        const result = await syncFromRepo(this.app, this.settings, (msg) => {
-          console.log("[GilPublisher]", msg);
-        });
-
-        const summary =
-          `Synced ${result.synced.length} note(s)` +
-          (result.skipped.length ? `, skipped ${result.skipped.length}` : "") +
-          (result.errors.length ? `, ${result.errors.length} error(s)` : "") +
-          (result.imagesSynced ? `, ${result.imagesSynced} image(s)` : "") +
-          ".";
-
-        new Notice(`Gil Publisher: ${summary}`, 8000);
-
-        if (result.errors.length) {
-          console.error("[GilPublisher] Sync errors:", result.errors);
-        }
-      },
-    });
-
-    // Ribbon icon for quick single-file publish
-    this.addRibbonIcon("upload", "Publish current note", async () => {
-      const file = this.app.workspace.getActiveFile();
-      if (!file || file.extension !== "md") {
-        new Notice("Gil Publisher: Open a markdown note first.");
-        return;
-      }
-
-      if (!this.settings.targetRepoPath) {
-        new Notice(
-          "Gil Publisher: Set the Astro repo path in plugin settings first.",
-          5000
-        );
-        return;
-      }
-
-      try {
-        const result = await publishFileWithRelated(this.app, file, this.settings);
-        if (result.errors.length) {
-          new Notice(
-            `Gil Publisher: Published ${result.published.length} note(s) with ${result.errors.length} error(s).`,
-            8000
-          );
-          console.error("[GilPublisher] Errors:", result.errors);
-          return;
-        }
-
-        if (result.published.length === 0 && result.skipped.length > 0) {
-          new Notice(
-            `Gil Publisher: Skipped "${file.basename}" because it is in an ignored folder.`
-          );
-          return;
-        }
-
-        const relatedCount = Math.max(0, result.published.length - 1);
-        const relatedSummary = relatedCount
-          ? ` and ${relatedCount} related note(s)`
-          : "";
-        new Notice(`Gil Publisher: Published "${file.basename}"${relatedSummary}.`);
-      } catch (err) {
-        new Notice(`Gil Publisher: Error — ${String(err)}`, 8000);
-        console.error("[GilPublisher]", err);
-      }
+        }),
     });
   }
 
-  onunload() {}
+  private async run(operation: (settings: PluginSettings) => Promise<void>) {
+    if (this.busy) {
+      new Notice("Gil Publisher is already working.");
+      return;
+    }
+    this.busy = true;
+    try {
+      await operation({ ...this.settings });
+    } catch (err) {
+      new Notice("Gil Publisher: " + String(err), 10000);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async publish(settings: PluginSettings, current?: TFile) {
+    new Notice("Gil Publisher: Preparing notes and attachments…");
+    const { files, notes } = await preparePublication(
+      this.app,
+      settings,
+      current,
+    );
+    if (!notes.size) {
+      new Notice(
+        "No eligible notes. Check your publish folder and ignored folders.",
+      );
+      return;
+    }
+    if (settings.destination === "local") {
+      writeLocal(settings.targetRepoPath, files);
+      new Notice("Exported " + notes.size + " notes to the local folder.");
+      return;
+    }
+    const github = await openGitHub(settings);
+    const changed = github.changes(files);
+    if (!changed.size) {
+      new Notice("Already up to date on GitHub.");
+      return;
+    }
+    const first = notes.values().next().value!;
+    const title = current ? first.title : notes.size + " notes";
+    const headline = (settings.commitMessage || DEFAULT_SETTINGS.commitMessage)
+      .split("{title}")
+      .join(title);
+    const target = settings.repository + " · " + settings.branch;
+    if (
+      !(await review(
+        this.app,
+        "Publish to " + target + "?",
+        headline +
+          "\n\nReview all " +
+          changed.size +
+          " changed files, including linked notes and attachments. Existing files at these paths will be replaced.",
+        [...changed.keys()],
+        "Commit to GitHub",
+      ))
+    )
+      return;
+    const commit = await github.commit(changed, headline);
+    if (!commit) return;
+    const message = document.createDocumentFragment();
+    message.append("Committed " + changed.size + " files to " + target + ". ");
+    const link = (text: string, href: string) => {
+      const a = document.createElement("a");
+      a.textContent = text;
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      message.append(a);
+    };
+    link(commit.oid.slice(0, 7), commit.url);
+    if (
+      settings.repository === "gildotdev/gil.dev" &&
+      settings.branch === "main"
+    ) {
+      message.append(" · Cloudflare deployment pending. ");
+      link(
+        current ? "Note URL" : "Notes",
+        "https://gil.dev/" +
+          (current ? encodeURIComponent(first.slug) : "notes") +
+          "/",
+      );
+    }
+    new Notice(message, 15000);
+  }
 
   async loadSettings() {
     const saved = (await this.loadData()) as Partial<PluginSettings> | null;

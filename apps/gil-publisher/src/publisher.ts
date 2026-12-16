@@ -26,11 +26,7 @@ import {
   transformYoutubeEmbeds,
 } from "./reference-note";
 
-export interface PublishResult {
-  published: string[];
-  skipped: string[];
-  errors: Array<{ file: string; error: string }>;
-}
+import { addFile, safePath, type Batch } from "./github";
 
 /**
  * Build a SlugMap by scanning all markdown files in the vault.
@@ -67,103 +63,54 @@ export function buildSlugMap(app: App, ignoredFolders: string[]): SlugMap {
   return map;
 }
 
-/**
- * Publish all qualifying markdown files in the vault.
- */
-export async function publishAll(
+/** Prepare the entire publication before writing any files. */
+export async function preparePublication(
   app: App,
   settings: PluginSettings,
-  onProgress?: (msg: string) => void
-): Promise<PublishResult> {
-  const result: PublishResult = { published: [], skipped: [], errors: [] };
-
-  if (!settings.targetRepoPath) {
-    result.errors.push({ file: "", error: "Target repo path is not configured." });
-    return result;
-  }
-
+  current?: TFile,
+) {
   const slugMap = buildSlugMap(app, settings.ignoredFolders);
-  const files = app.vault.getMarkdownFiles();
-  const roots = files.filter(
+  const roots = (current ? [current] : app.vault.getMarkdownFiles()).filter(
     (file) =>
       !isIgnoredVaultPath(file.path, settings.ignoredFolders) &&
-      isInPublishFolder(file.path, settings.publishFolder)
+      (current || isInPublishFolder(file.path, settings.publishFolder)),
   );
   const publication = await buildPublicationSet(app, roots, slugMap);
-
+  const files: Batch = new Map();
+  const notes = new Map<string, { slug: string; title: string }>();
   for (const file of publication.files) {
-    try {
-      onProgress?.(`Publishing ${file.path}…`);
-      await publishFile(app, file, settings, slugMap, publication.paths);
-      result.published.push(file.path);
-    } catch (err) {
-      result.errors.push({ file: file.path, error: String(err) });
-    }
+    const note = await renderFile(
+      app,
+      file,
+      settings,
+      slugMap,
+      files,
+      publication.paths,
+    );
+    if (notes.has(note.path))
+      throw new Error("Duplicate note filename: " + note.path);
+    notes.set(note.path, note);
   }
-
-  for (const file of files) {
-    if (!publication.paths.has(file.path)) result.skipped.push(file.path);
-  }
-
-  return result;
+  return { files, notes };
 }
 
-/**
- * Publish one note plus all non-ignored Markdown notes reachable through its
- * wikilinks. Cycles are safe and ignored folders are hard traversal boundaries.
- */
-export async function publishFileWithRelated(
-  app: App,
-  file: TFile,
-  settings: PluginSettings,
-  onProgress?: (msg: string) => void
-): Promise<PublishResult> {
-  const result: PublishResult = { published: [], skipped: [], errors: [] };
-
-  if (!settings.targetRepoPath) {
-    result.errors.push({ file: "", error: "Target repo path is not configured." });
-    return result;
+export function writeLocal(root: string, files: Batch) {
+  if (!root) throw new Error("Set the Astro repo path first.");
+  for (const [name, bytes] of files) {
+    const dest = path.join(root, safePath(name));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, bytes);
   }
-
-  if (isIgnoredVaultPath(file.path, settings.ignoredFolders)) {
-    result.skipped.push(file.path);
-    return result;
-  }
-
-  const slugMap = buildSlugMap(app, settings.ignoredFolders);
-  const publication = await buildPublicationSet(app, [file], slugMap);
-
-  for (const relatedFile of publication.files) {
-    try {
-      onProgress?.(`Publishing ${relatedFile.path}…`);
-      await publishFile(
-        app,
-        relatedFile,
-        settings,
-        slugMap,
-        publication.paths
-      );
-      result.published.push(relatedFile.path);
-    } catch (err) {
-      result.errors.push({ file: relatedFile.path, error: String(err) });
-    }
-  }
-
-  return result;
 }
 
-/**
- * Publish a single TFile to the Astro repo.
- * @param publishedPaths  Optional set of vault-relative paths considered published.
- *                        Wikilinks pointing outside this set render as plain text.
- */
-export async function publishFile(
+async function renderFile(
   app: App,
   file: TFile,
   settings: PluginSettings,
   slugMap: SlugMap,
-  publishedPaths?: Set<string>
-): Promise<void> {
+  files: Batch,
+  publishedPaths: Set<string>,
+) {
   const raw = await app.vault.read(file);
   const stat = await app.vault.adapter.stat(file.path);
 
@@ -174,7 +121,7 @@ export async function publishFile(
     file.name,
     stat?.ctime ?? Date.now(),
     stat?.mtime ?? Date.now(),
-    file.path
+    file.path,
   );
 
   // Strip old frontmatter and transform wikilinks
@@ -183,14 +130,14 @@ export async function publishFile(
   const markdownImageResult = transformMarkdownImages(
     body,
     imageAssetsSubpath,
-    slugifyFilename
+    slugifyFilename,
   );
   const wikilinkResult = transformWikilinks(
     markdownImageResult.transformed,
     slugMap,
     imageAssetsSubpath,
     publishedPaths,
-    slugifyFilename
+    slugifyFilename,
   );
   const referencedAttachments = [
     ...wikilinkResult.referencedAttachments,
@@ -198,35 +145,39 @@ export async function publishFile(
   ];
   const bodyWithYoutubeEmbeds = transformYoutubeEmbeds(
     wikilinkResult.transformed,
-    normalizedFm.title
+    normalizedFm.title,
   );
   const normalizedReference = normalizeReferenceNote(
     normalizedFm,
-    bodyWithYoutubeEmbeds
+    bodyWithYoutubeEmbeds,
   );
 
-  // Copy referenced images to the assets directory
-  const assetsDir = path.join(settings.targetRepoPath, settings.imageTargetSubpath);
-  await ensureDir(assetsDir);
-
-  const copiedAttachments = new Set<string>();
   for (const attachment of referencedAttachments) {
-    if (copiedAttachments.has(attachment.destName)) continue;
-    await copyAttachment(app, attachment, assetsDir, file.path);
-    copiedAttachments.add(attachment.destName);
+    const data = await readAttachment(
+      app,
+      attachment,
+      file.path,
+      settings.ignoredFolders,
+    );
+    addFile(
+      files,
+      settings.imageTargetSubpath + "/" + attachment.destName,
+      data,
+    );
   }
 
-  // Write the transformed note using a slugified filename
-  const notesDir = path.join(settings.targetRepoPath, settings.notesTargetSubpath);
-  await ensureDir(notesDir);
-
-  const outputName = slugifyFilename(file.name);
-  const outputPath = path.join(notesDir, outputName);
+  const outputPath =
+    settings.notesTargetSubpath + "/" + slugifyFilename(file.name);
   const outputContent =
     serializeFrontmatter(normalizedReference.frontmatter) +
     "\n\n" +
     normalizedReference.body;
-  fs.writeFileSync(outputPath, outputContent, "utf-8");
+  addFile(files, outputPath, Buffer.from(outputContent));
+  return {
+    path: outputPath,
+    title: normalizedFm.title,
+    slug: normalizedFm.slug,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -240,7 +191,9 @@ export async function publishFile(
  */
 function isInPublishFolder(filePath: string, publishFolder: string): boolean {
   if (!publishFolder) return true;
-  const prefix = publishFolder.endsWith("/") ? publishFolder : publishFolder + "/";
+  const prefix = publishFolder.endsWith("/")
+    ? publishFolder
+    : publishFolder + "/";
   return filePath.startsWith(prefix);
 }
 
@@ -260,39 +213,45 @@ function frontmatterTitle(app: App, file: TFile): string | null {
   return typeof fm.title === "string" ? fm.title : null;
 }
 
-async function copyAttachment(
+async function readAttachment(
   app: App,
   attachment: ReferencedAttachment,
-  destDir: string,
-  sourcePath: string
-): Promise<void> {
+  sourcePath: string,
+  ignoredFolders: string[],
+): Promise<Buffer> {
   // Prefer Obsidian's own resolver so relative links and duplicate filenames
   // resolve the same way they do inside the source note.
-  const { vaultPath, destName } = attachment;
+  const { vaultPath } = attachment;
   const vaultFiles = app.vault.getFiles();
-  const resolved = app.metadataCache.getFirstLinkpathDest(vaultPath, sourcePath);
-  const match = resolved ?? vaultFiles.find(
-    (candidate) =>
-      candidate.path === vaultPath ||
-      candidate.name === path.basename(vaultPath) ||
-      (isImageFile(candidate.name) && candidate.name === vaultPath)
+  const resolved = app.metadataCache.getFirstLinkpathDest(
+    vaultPath,
+    sourcePath,
   );
+  const match =
+    resolved ??
+    vaultFiles.find(
+      (candidate) =>
+        candidate.path === vaultPath ||
+        candidate.name === path.basename(vaultPath) ||
+        (isImageFile(candidate.name) && candidate.name === vaultPath),
+    );
   if (!match) {
     throw new Error(`Referenced attachment not found: ${vaultPath}`);
   }
 
-  const data = await app.vault.readBinary(match);
-  const destPath = path.join(destDir, destName);
-  fs.writeFileSync(destPath, Buffer.from(data));
+  if (isIgnoredVaultPath(match.path, ignoredFolders)) {
+    throw new Error("Attachment is in an ignored folder: " + match.path);
+  }
+  return Buffer.from(await app.vault.readBinary(match));
 }
 
 async function buildPublicationSet(
   app: App,
   roots: TFile[],
-  slugMap: SlugMap
+  slugMap: SlugMap,
 ): Promise<{ files: TFile[]; paths: Set<string> }> {
   const markdownByPath = new Map(
-    app.vault.getMarkdownFiles().map((file) => [file.path, file])
+    app.vault.getMarkdownFiles().map((file) => [file.path, file]),
   );
   const uniqueRootPaths = [...new Set(roots.map((file) => file.path))];
   const plannedPaths = await buildRecursivePublicationPaths(
@@ -303,9 +262,9 @@ async function buildPublicationSet(
 
       const raw = await app.vault.read(file);
       return extractReferencedNotes(stripFrontmatter(raw), slugMap).map(
-        (reference) => reference.sourcePath
+        (reference) => reference.sourcePath,
       );
-    }
+    },
   );
   const files = plannedPaths
     .map((filePath) => markdownByPath.get(filePath))
@@ -327,12 +286,6 @@ function slugifyFilename(filename: string): string {
   return slugged + ext;
 }
 
-function ensureDir(dir: string): void {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
-
 /**
  * Build the relative path string from a note (in notesTargetSubpath)
  * up to the images directory (imageTargetSubpath).
@@ -342,5 +295,8 @@ function ensureDir(dir: string): void {
  *   images: apps/gil.dev/src/assets
  */
 function buildImageRelativePath(settings: PluginSettings): string {
-  return path.relative(settings.notesTargetSubpath, settings.imageTargetSubpath);
+  return path.posix.relative(
+    settings.notesTargetSubpath,
+    settings.imageTargetSubpath,
+  );
 }
