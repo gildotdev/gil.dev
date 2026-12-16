@@ -1,8 +1,19 @@
 # gil.dev on Cloudflare Workers
 
+## Automatic deployments
+
+Every push to `main` in `gildotdev/gil.dev` triggers Cloudflare Workers Builds for the `www` Worker. Preview builds are disabled. Cloudflare runs these commands from the repository root, independently of GitHub Actions.
+
+1. Build the site and check internal links with `pnpm --dir apps/gil.dev build && pnpm --dir apps/gil.dev check:links`.
+2. If both succeed, deploy with `pnpm --dir apps/gil.dev exec wrangler deploy --keep-vars`.
+
+Check the Cloudflare build on the GitHub commit or open the `www` Worker’s Deployments tab to confirm which version is live.
+
+## Manual deployment
+
 Install dependencies from the workspace root with `pnpm install --frozen-lockfile`. Run the remaining commands from `apps/gil.dev` with Wrangler authenticated to the personal Cloudflare account. If Wrangler has access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` to the intended account ID.
 
-## Deploy and verify
+### Deploy and verify
 
 1. On the first deployment, use `pnpm exec wrangler d1 create gil-dev-address-book`. Set the returned `database_id` on the existing `ADDRESS_BOOK` binding in `wrangler.jsonc`.
 2. Apply the schema with `pnpm exec wrangler d1 migrations apply ADDRESS_BOOK --config wrangler.jsonc --remote`.
